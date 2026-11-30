@@ -10,6 +10,7 @@ class Grafo:
         self.lista_adyacencia = {}
         self.matriz_adyacencia = []
         self.indices = {}
+        self.indices_aristas = {}
 
     def agregarVertice(self, vertice: Vertice):
         if vertice.id not in self.indices:
@@ -23,6 +24,11 @@ class Grafo:
     def agregarArista(self, arista: Arista):
         u = arista.vertice_inicio
         v = arista.vertice_fin
+
+        if hasattr(arista, "id"):
+            if arista.id in self.indices_aristas:
+                raise ValueError("id de arista duplicado")
+            self.indices_aristas[arista.id] = arista
 
         if u.id not in self.indices:
             self.agregarVertice(u)
@@ -97,12 +103,17 @@ class Grafo:
         return auxiliar(0)
 
     def obtener_aristas(self):
-            return self.aristas
-        
-    def obtener_arista(self,u:Vertice,v:Vertice):
-       for i in range(len(self.aristas)):
-           if (self.aristas[i].vertice_inicio==u and self.aristas[i].vertice_fin==v)or(self.aristas[i].vertice_inicio==v and self.aristas[i].vertice_fin==u):
-               return self.aristas[i]
-       return None
-  
+        return self.aristas
+
+    def obtener_arista(self, u: Vertice, v: Vertice):
+        for i in range(len(self.aristas)):
+            if (self.aristas[i].vertice_inicio == u and self.aristas[i].vertice_fin == v) or (self.aristas[i].vertice_inicio == v and self.aristas[i].vertice_fin == u):
+                return self.aristas[i]
+        return None
+
+    def obtener_arista_por_id(self, id_arista):
+        if id_arista in self.indices_aristas:
+            return self.indices_aristas[id_arista]
+        return None
+
         

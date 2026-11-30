@@ -17,3 +17,8 @@ rutas = g.dijkstra_rutas(e, s)
 print("n rutas:", len(rutas))
 print("ruta ids:", [v.id for v in rutas[0]])
 print("obtener_arista E-M:", g.obtener_arista(e, m).id)
+print("por id c2:", g.obtener_arista_por_id("c2").id)
+try:
+    g.agregarArista(AristaGM("c1", e, s, True, 3, 1))
+except ValueError as err:
+    print("id duplicado:", err)
