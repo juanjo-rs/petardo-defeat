@@ -5,7 +5,7 @@ from torre import Torre
 from soldado import Soldado
 class GrafoGE(Grafo):
     
-    def __init__(self, base: VerticeGE, cantidad_k, d0=1.0, beta=0.0):
+    def __init__(self, base: VerticeGE, cantidad_k, personal_disponible,d0=1.0, beta=0.0):
         super().__init__(dirigido=False)
         self.base = base
         self.cantidad_k = cantidad_k
@@ -14,6 +14,9 @@ class GrafoGE(Grafo):
         self.torres = []
         self.arbol_minimo = {}
         self.diccionario_tiempo={}
+        self.personal_disponible = personal_disponible
+        self.puentes_en_reconstruccion = []
+        self.cola_reconstruccion = deque()
 
     def prim(self, vertice_inicial):
         if vertice_inicial not in self.vertices or vertice_inicial != self.base:
@@ -261,3 +264,45 @@ class GrafoGE(Grafo):
             s.en_transito = True
 
         return (True, ruta, tiempo_total)
+    
+    def registrar_paso_puente(self, arista, medio: str) -> bool:
+        # Call this when a unit finishes crossing an edge
+        colapso = arista.desgastar_puente(medio)
+        if colapso:
+            self._solicitar_reconstruccion(arista)
+        return colapso
+
+    def _solicitar_reconstruccion(self, arista):
+        # Prevent duplicate entries in reconstruction lists
+        if arista in self.puentes_en_reconstruccion or arista in self.cola_reconstruccion:
+            return
+
+        if self.personal_disponible >= arista.personas_reconstruccion:
+            self.personal_disponible -= arista.personas_reconstruccion
+            arista.en_reconstruccion = True
+            self.puentes_en_reconstruccion.append(arista)
+        else:
+            self.cola_reconstruccion.append(arista)
+
+    def actualizar_puentes(self, dt: float) -> list:
+        # Advance all active bridge reconstructions by dt seconds
+        rehabilitados = []
+
+        for arista in list(self.puentes_en_reconstruccion):
+            if arista.avanzar_reconstruccion(dt):
+                self.puentes_en_reconstruccion.remove(arista)
+                self.personal_disponible += arista.personas_reconstruccion
+                rehabilitados.append(arista)
+
+        # Assign freed maintenance staff to queued bridges
+        if rehabilitados and self.cola_reconstruccion:
+            for _ in range(len(self.cola_reconstruccion)):
+                arista_espera = self.cola_reconstruccion.popleft()
+                if self.personal_disponible >= arista_espera.personas_reconstruccion:
+                    self.personal_disponible -= arista_espera.personas_reconstruccion
+                    arista_espera.en_reconstruccion = True
+                    self.puentes_en_reconstruccion.append(arista_espera)
+                else:
+                    self.cola_reconstruccion.append(arista_espera)
+
+        return rehabilitados

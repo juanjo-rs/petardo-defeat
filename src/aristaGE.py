@@ -13,6 +13,7 @@ class AristaGE(Arista):
         self.resistencia_actual=resistencia_actual
         self.personas_reconstruccion=personas_reconstruccion
         self.tiempo_restante_reconstruccion=0
+        self.en_reconstruccion = False
     def desgastar_puente(self, medio: str) -> bool:
     
          if not self.es_puente or not self.habilitado or medio != "moto":
@@ -28,3 +29,19 @@ class AristaGE(Arista):
             return True
 
          return False
+      
+    def avanzar_reconstruccion(self, dt: float) -> bool:
+            # Advance reconstruction timer by dt seconds
+        if not self.en_reconstruccion:
+            return False
+
+        self.tiempo_restante_reconstruccion -= dt
+
+        if self.tiempo_restante_reconstruccion <= 0:
+            self.tiempo_restante_reconstruccion = 0
+            self.resistencia_actual = self.resistencia_max
+            self.habilitado = True
+            self.en_reconstruccion = False
+            return True
+
+        return False
