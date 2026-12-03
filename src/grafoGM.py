@@ -44,7 +44,7 @@ class GrafoGM(Grafo):
             return arista.peso_dinamico
         return arista.tiempo_recorrido
 
-    def dijkstra_rutas(self, origen, destino):
+    def dijkstra_rutas(self, origen, destino, evitar_vecino=None):
         if origen not in self.vertices or destino not in self.vertices:
             return []
 
@@ -77,6 +77,8 @@ class GrafoGM(Grafo):
                 vecino = adyacentes[i][0]
                 arista = adyacentes[i][1]
                 if not arista.habilitado:
+                    continue
+                if actual == origen and vecino == evitar_vecino:
                     continue
                 if vecino not in no_vistos:
                     continue

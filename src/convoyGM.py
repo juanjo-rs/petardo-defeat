@@ -25,26 +25,22 @@ class Convoy:
             daño_potencial = peligro_promedio * tiempo_e
             arista.peso_dinamico = tiempo_e + (alpha * daño_potencial)
 
-    def tomar_decision_interseccion(self):
-        if self.vertice_actual is None:
-            return
-        if self.vertice_actual == self.grafo.vertice_salida:
+    def tomar_decision_interseccion(self, torres_activas: list = None, alpha: float = 0.0):
+        if self.vertice_actual is None or self.vertice_actual == self.grafo.vertice_salida:
             return
 
-        rutas_posibles = self.grafo.dijkstra_rutas(self.vertice_actual, self.grafo.vertice_salida)
+        if torres_activas is not None:
+            self.recalcular_pesos(torres_activas, alpha)
 
+        rutas_posibles = self.grafo.dijkstra_rutas(
+            self.vertice_actual, self.grafo.vertice_salida, evitar_vecino=self.vertice_anterior
+        )
+        if not rutas_posibles:
+            rutas_posibles = self.grafo.dijkstra_rutas(self.vertice_actual, self.grafo.vertice_salida)
         if not rutas_posibles:
             return
 
-        mejor_ruta = rutas_posibles[0]
-
-        if len(mejor_ruta) > 1 and mejor_ruta[1] == self.vertice_anterior:
-            for ruta in rutas_posibles:
-                if len(ruta) > 1 and ruta[1] != self.vertice_anterior:
-                    mejor_ruta = ruta
-                    break
-
-        self.ruta_actual = mejor_ruta
+        self.ruta_actual = rutas_posibles[0]
         self._avanzar_primer_corredor()
 
     def _avanzar_primer_corredor(self):
@@ -76,8 +72,8 @@ class Convoy:
             return (x0 + (x1 - x0) * progreso, y0 + (y1 - y0) * progreso)
         return None
 
-    def avanzar_tiempo(self, dt: float) -> bool:
-        """Avanza el reloj lógico del convoy en `dt` segundos. Retorna True si llegó a la salida."""
+    def avanzar_tiempo(self, dt: float, torres_activas: list = None, alpha: float = 0.0) -> bool:
+        """Advances the convoy's logical clock by `dt` seconds. Returns True if it reached the exit."""
         if dt <= 0 or self.llego_a_salida() or not self.unidades_vivas():
             return self.llego_a_salida()
 
@@ -88,7 +84,7 @@ class Convoy:
             if self.arista_actual is None:
                 if self.vertice_actual is None:
                     break
-                self.tomar_decision_interseccion()
+                self.tomar_decision_interseccion(torres_activas, alpha)
                 if self.arista_actual is None:
                     break
 
@@ -102,9 +98,9 @@ class Convoy:
         return self.llego_a_salida()
 
     def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0) -> dict:
-        """Las torres en alcance disparan a las unidades vivas del convoy durante `dt` segundos."""
+        """Applies attacks from active towers in range to alive convoy units over `dt` seconds."""
         resultado = {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
-        if dt <= 0 or self.llego_a_salida():
+        if dt <= 0:
             return resultado
 
         pos = self.posicion_actual()
@@ -117,6 +113,8 @@ class Convoy:
                 continue
             dist = math.hypot(pos[0] - coords[0], pos[1] - coords[1])
             for soldado in torre.soldados:
+                if soldado.en_transito:
+                    continue
                 vivas = self.unidades_vivas()
                 if not vivas:
                     return resultado
@@ -124,12 +122,18 @@ class Convoy:
                     dano = soldado.daño * soldado.frecuencia * dt
                     if dano <= 0:
                         continue
-                    objetivo = vivas[0]
-                    murio = objetivo.recibir_dano(dano)
-                    resultado["dano_total"] += dano
-                    if murio:
-                        resultado["eliminadas"].append(objetivo)
-                        resultado["recompensa_total"] += objetivo.recompensa
+
+                    if soldado.unidad == "artillero":
+                        objetivos = vivas
+                    else:
+                        objetivos = [min(vivas, key=lambda u: (u.resistencia_actual, u.id))]
+
+                    for objetivo in objetivos:
+                        murio = objetivo.recibir_dano(dano)
+                        resultado["dano_total"] += dano
+                        if murio:
+                            resultado["eliminadas"].append(objetivo)
+                            resultado["recompensa_total"] += objetivo.recompensa
 
         return resultado
 

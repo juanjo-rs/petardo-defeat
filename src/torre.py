@@ -19,6 +19,7 @@ class Torre:
         else:
          return False
         
-    def agregar_soldado(self,soldado:Soldado):
+    def agregar_soldado(self,soldado:Soldado): ##llamar primero resevar
         self.reservas-=1
+        soldado.en_transito = False
         self.soldados.append(soldado)
