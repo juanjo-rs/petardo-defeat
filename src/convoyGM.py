@@ -97,11 +97,14 @@ class Convoy:
 
         return self.llego_a_salida()
 
-    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0) -> dict:
-        """Applies attacks from active towers in range to alive convoy units over `dt` seconds."""
+    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0, tiempo_actual: float = None) -> dict:
+        """Applies attacks from active towers in range to alive convoy units over `dt` seconds.
+        A soldier that just arrived at a tower attacks only in a later combat update."""
         resultado = {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
         if dt <= 0:
             return resultado
+        if tiempo_actual is None:
+            tiempo_actual = self.tiempo_transcurrido
 
         pos = self.posicion_actual()
         if pos is None:
@@ -113,7 +116,7 @@ class Convoy:
                 continue
             dist = math.hypot(pos[0] - coords[0], pos[1] - coords[1])
             for soldado in torre.soldados:
-                if soldado.en_transito:
+                if not soldado.puede_atacar(tiempo_actual):
                     continue
                 vivas = self.unidades_vivas()
                 if not vivas:

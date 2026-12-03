@@ -9,6 +9,7 @@ class Soldado:
         self.alcance_base=self.determinar_alcance_base()
         self.frecuencia=self.determinar_frecuencia()
         self.en_transito = False 
+        self.tiempo_llegada = None  # logical time when the soldier entered its tower
         
     def determinar_costo(self):
         if self.unidad=="infanteria":
@@ -40,4 +41,13 @@ class Soldado:
             return 0.5
         else:
             return 0.2
+
+    def puede_atacar(self, tiempo_actual=None):
+        # A soldier in transit never attacks. After arriving at a tower it can attack
+        # only in a combat update strictly later than its arrival instant.
+        if self.en_transito:
+            return False
+        if self.tiempo_llegada is None or tiempo_actual is None:
+            return True
+        return tiempo_actual > self.tiempo_llegada
         
