@@ -1,3 +1,6 @@
+import math
+
+
 class Convoy:
     def __init__(self, grafo_inferior, unidades_iniciales: list):
         self.grafo = grafo_inferior
@@ -7,6 +10,7 @@ class Convoy:
         self.ruta_actual = []
         self.arista_actual = None
         self.tiempo_restante_arista = 0.0
+        self.tiempo_transcurrido = 0.0
 
     def unidades_vivas(self) -> list:
         return [u for u in self.unidades if u.viva]
@@ -59,7 +63,120 @@ class Convoy:
         self.arista_actual = None
         self.tiempo_restante_arista = 0.0
 
+    def posicion_actual(self):
+        """Retorna las coordenadas (x, y) actuales del convoy."""
+        if self.vertice_actual is not None:
+            return self.vertice_actual.coordenadas
+        if self.arista_actual is not None and self.vertice_anterior is not None and len(self.ruta_actual) > 1:
+            tiempo_total = self.arista_actual.tiempo_recorrido
+            progreso = 1.0 if tiempo_total <= 0 else 1.0 - (self.tiempo_restante_arista / tiempo_total)
+            progreso = max(0.0, min(1.0, progreso))
+            x0, y0 = self.vertice_anterior.coordenadas
+            x1, y1 = self.ruta_actual[1].coordenadas
+            return (x0 + (x1 - x0) * progreso, y0 + (y1 - y0) * progreso)
+        return None
+
+    def avanzar_tiempo(self, dt: float) -> bool:
+        """Avanza el reloj lógico del convoy en `dt` segundos. Retorna True si llegó a la salida."""
+        if dt <= 0 or self.llego_a_salida() or not self.unidades_vivas():
+            return self.llego_a_salida()
+
+        self.tiempo_transcurrido += dt
+        restante = dt
+
+        while restante > 0 and not self.llego_a_salida() and self.unidades_vivas():
+            if self.arista_actual is None:
+                if self.vertice_actual is None:
+                    break
+                self.tomar_decision_interseccion()
+                if self.arista_actual is None:
+                    break
+
+            if restante < self.tiempo_restante_arista:
+                self.tiempo_restante_arista -= restante
+                restante = 0.0
+            else:
+                restante -= self.tiempo_restante_arista
+                self.completar_tramo()
+
+        return self.llego_a_salida()
+
+    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0) -> dict:
+        """Las torres en alcance disparan a las unidades vivas del convoy durante `dt` segundos."""
+        resultado = {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
+        if dt <= 0 or self.llego_a_salida():
+            return resultado
+
+        pos = self.posicion_actual()
+        if pos is None:
+            return resultado
+
+        for item in torres_activas:
+            torre, coords = self._extraer_torre_y_coords(item)
+            if torre is None or coords is None:
+                continue
+            dist = math.hypot(pos[0] - coords[0], pos[1] - coords[1])
+            for soldado in torre.soldados:
+                vivas = self.unidades_vivas()
+                if not vivas:
+                    return resultado
+                if dist <= torre.alcance_efectivo(soldado):
+                    dano = soldado.daño * soldado.frecuencia * dt
+                    if dano <= 0:
+                        continue
+                    objetivo = vivas[0]
+                    murio = objetivo.recibir_dano(dano)
+                    resultado["dano_total"] += dano
+                    if murio:
+                        resultado["eliminadas"].append(objetivo)
+                        resultado["recompensa_total"] += objetivo.recompensa
+
+        return resultado
+
+    def _extraer_torre_y_coords(self, item):
+        if isinstance(item, tuple) and len(item) == 2:
+            primero, segundo = item
+            if hasattr(segundo, "soldados") and hasattr(segundo, "alcance_efectivo"):
+                coords = primero.coordenadas if hasattr(primero, "coordenadas") else primero
+                return segundo, coords
+            if hasattr(primero, "soldados") and hasattr(primero, "alcance_efectivo"):
+                coords = segundo.coordenadas if hasattr(segundo, "coordenadas") else segundo
+                return primero, coords
+        if hasattr(item, "torre") and hasattr(item, "coordenadas"):
+            return item.torre, item.coordenadas
+        if hasattr(item, "soldados") and hasattr(item, "alcance_efectivo"):
+            return item, getattr(item, "coordenadas", None)
+        return None, None
+
+    def _puntos_muestreo_arista(self, arista) -> list:
+        if hasattr(arista, "puntos_muestreo"):
+            return list(arista.puntos_muestreo())
+        inicio = arista.vertice_inicio.coordenadas
+        fin = arista.vertice_fin.coordenadas
+        if hasattr(arista, "_calcular_punto_medio"):
+            medio = arista._calcular_punto_medio()
+        else:
+            medio = ((inicio[0] + fin[0]) / 2.0, (inicio[1] + fin[1]) / 2.0)
+        return [inicio, medio, fin]
+
     def _calcular_peligro_corredor(self, arista, torres_activas: list) -> float:
-        peligro = 0.0
-        # oigan, aquí falta la fórmula del peligro. el pdf dice que toca revisar el daño en el inicio, medio y fin del corredor. por ahora lo dejo en 0 para que el código corra y no bote error. apenas terminen las clases de torre y soldado armamos esto bien con los nombres de variables que ustedes le pongan a eso.
-        return peligro
+        if not torres_activas:
+            return 0.0
+        puntos = self._puntos_muestreo_arista(arista)
+        if not puntos:
+            return 0.0
+
+        peligro_total = 0.0
+        for px, py in puntos:
+            peligro_punto = 0.0
+            for item in torres_activas:
+                torre, coords = self._extraer_torre_y_coords(item)
+                if torre is None or coords is None:
+                    continue
+                dist = math.hypot(px - coords[0], py - coords[1])
+                for soldado in torre.soldados:
+                    if dist <= torre.alcance_efectivo(soldado):
+                        peligro_punto += soldado.daño * soldado.frecuencia
+            peligro_total += peligro_punto
+
+        return peligro_total / len(puntos)
