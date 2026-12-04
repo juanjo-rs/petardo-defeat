@@ -23,3 +23,5 @@ try:
     g.agregarArista(AristaGM("a", v1, v2, True, 4, 2))
 except ValueError as e:
     print("id duplicado:", e)
+
+print(a1.puntos_muestreo())

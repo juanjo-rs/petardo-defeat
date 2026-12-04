@@ -23,4 +23,7 @@ class AristaGM(Arista):
         xmedio=(self.vertice_inicio.coordenadas[0]+self.vertice_fin.coordenadas[0])/2
         ymedio=(self.vertice_inicio.coordenadas[1]+self.vertice_fin.coordenadas[1])/2
         return(xmedio,ymedio)
+
+    def puntos_muestreo(self):
+        return (self.vertice_inicio.coordenadas,self._calcular_punto_medio(),self.vertice_fin.coordenadas)
         

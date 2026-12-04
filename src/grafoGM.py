@@ -44,7 +44,7 @@ class GrafoGM(Grafo):
             return arista.peso_dinamico
         return arista.tiempo_recorrido
 
-    def dijkstra_rutas(self, origen, destino, evitar_vecino=None):
+    def dijkstra_una_ruta(self, origen, destino, evitar_vecino=None):
         if origen not in self.vertices or destino not in self.vertices:
             return []
 
@@ -96,4 +96,47 @@ class GrafoGM(Grafo):
             ruta.append(actual)
             actual = padres[actual]
         ruta.reverse()
-        return [ruta]
+        return ruta
+
+    def dijkstra_rutas(self, origen, destino, evitar_vecino=None):
+        rutas = []
+        primeros = []
+
+        principal = self.dijkstra_una_ruta(origen, destino, evitar_vecino)
+        if len(principal) == 0:
+            return []
+        rutas.append(principal)
+        if len(principal) > 1:
+            primeros.append(principal[1])
+
+        adyacentes = self.lista_adyacencia[origen]
+        for i in range(len(adyacentes)):
+            vecino = adyacentes[i][0]
+            arista = adyacentes[i][1]
+            if not arista.habilitado:
+                continue
+            if vecino == evitar_vecino:
+                continue
+            if vecino in primeros:
+                continue
+
+            desde_vecino = self.dijkstra_una_ruta(vecino, destino, None)
+            if len(desde_vecino) == 0:
+                continue
+
+            ruta = [origen] + desde_vecino
+            rutas.append(ruta)
+            primeros.append(vecino)
+
+        def costo_ruta(ruta):
+            total = 0
+            for j in range(len(ruta) - 1):
+                a = self.obtener_arista(ruta[j], ruta[j + 1])
+                if a is None:
+                    return float("inf")
+                total = total + self._peso_arista(a)
+            return total
+
+        rutas.sort(key=costo_ruta)
+        return rutas
+    

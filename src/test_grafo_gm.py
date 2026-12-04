@@ -22,3 +22,8 @@ try:
     g.agregarArista(AristaGM("c1", e, s, True, 3, 1))
 except ValueError as err:
     print("id duplicado:", err)
+
+rutas = g.dijkstra_rutas(e, s)
+print(len(rutas))
+for r in rutas:
+    print([v.id for v in r])
