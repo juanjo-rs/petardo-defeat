@@ -1,0 +1,33 @@
+{
+  "presupuesto_inicial": 2000,
+  "k_torres": 1,
+  "alpha": 0.0,
+  "beta": 0.0,
+  "d0": 10,
+  "tiempo_max": 300,
+  "gm": {
+    "entrada": "E",
+    "salida": "S",
+    "vertices": [
+      {"id": "E", "x": 1.0, "y": 1.0, "es_entrada": true, "es_salida": false},
+      {"id": "S", "x": 5.0, "y": 1.0, "es_entrada": false, "es_salida": true}
+    ],
+    "aristas": [
+      {"id": "c1", "inicio": "E", "fin": "S", "longitud": 4, "velocidad": 2}
+    ]
+    
+  },
+  "ge": {
+    "base": "B1",
+    "personal_disponible": 5,
+    "vertices": [
+      {"id": "B1", "x": 1.0, "y": 1.0, "tipo": "base", "radio_vigilancia": 0, "altura": 0}
+    ],
+    "aristas": []
+  },
+  "convoy": {
+    "tanque": 0,
+    "camion": 1,
+    "soldado_robot": 0
+  }
+}
