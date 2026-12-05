@@ -9,7 +9,7 @@ COSTOS_SOLDADO = {
 
 
 def costo_soldado(tipo_unidad: str) -> int:
-    """Retorna el costo de un soldado según su tipo, sin instanciarlo."""
+    """Returns the cost of a soldier by unit type without instantiating it."""
     return COSTOS_SOLDADO.get(tipo_unidad, 500)
 
 
@@ -50,17 +50,22 @@ class Presupuesto:
             raise ValueError("El monto a ingresar no puede ser negativo")
         self.disponible += monto
 
-    def comprar_soldado(self, tipo_unidad: str, base=None):
-        """Usa reservar(monto): si alcanza crea y retorna el Soldado; si falla, no crea nada."""
+    def comprar_soldado(self, tipo_unidad: str, base=None, grafo_ge=None):
+        """Deducts the cost immediately to spent and registers the soldier once in GrafoGE."""
         costo = costo_soldado(tipo_unidad)
         if not self.reservar(costo):
             return None
+        self.confirmar(costo)
+
         soldado = Soldado(tipo_unidad)
-        if base is not None and hasattr(base, "soldados_presentes"):
-            base.soldados_presentes.append(soldado)
+        if grafo_ge is not None and hasattr(grafo_ge, "registrar_soldado"):
+            grafo_ge.registrar_soldado(soldado)
+        elif base is not None and hasattr(base, "soldados_presentes"):
+            if soldado not in base.soldados_presentes:
+                base.soldados_presentes.append(soldado)
         return soldado
 
 
-def comprar_soldado(presupuesto: Presupuesto, tipo_unidad: str, base=None):
-    """Wrapper funcional para comprar un soldado usando un Presupuesto."""
-    return presupuesto.comprar_soldado(tipo_unidad, base=base)
+def comprar_soldado(presupuesto: Presupuesto, tipo_unidad: str, base=None, grafo_ge=None):
+    """Functional wrapper to buy a soldier using a Presupuesto instance."""
+    return presupuesto.comprar_soldado(tipo_unidad, base=base, grafo_ge=grafo_ge)

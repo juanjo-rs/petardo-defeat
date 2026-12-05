@@ -658,3 +658,28 @@ class GrafoGE(Grafo):
             h.en_vuelo = False
             return
         self._iniciar_tramo_vuelo(h, siguiente)
+
+    def cobertura_total(self, lista_aristasGM) -> dict:
+        """Returns watched corridor length, total corridor length, and coverage percentage."""
+        longitud_total = 0.0
+        longitud_vigilada = 0.0
+        corredores_vigilados = []
+
+        for arista in lista_aristasGM:
+            longitud_total += arista.longitud
+            esta_vigilado = getattr(arista, "vigilado", False) or any(
+                torre_v.alcanza_corredor(arista) for torre_v in self.torres
+            )
+            if esta_vigilado:
+                longitud_vigilada += arista.longitud
+                corredores_vigilados.append(arista.id)
+
+        porcentaje = (longitud_vigilada / longitud_total * 100.0) if longitud_total > 0 else 0.0
+        return {
+            "longitud_vigilada": longitud_vigilada,
+            "longitud_total": longitud_total,
+            "porcentaje": porcentaje,
+            "corredores_vigilados": corredores_vigilados,
+            "cantidad_vigilados": len(corredores_vigilados),
+            "total_corredores": len(lista_aristasGM),
+        }
