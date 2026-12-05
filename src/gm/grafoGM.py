@@ -1,6 +1,7 @@
-from grafo import Grafo
-from verticeGM import VerticeGM
 from collections import deque
+
+from grafo import Grafo
+from .verticeGM import VerticeGM
 
 
 class GrafoGM(Grafo):

@@ -1,4 +1,4 @@
-from soldado import Soldado
+from ge.soldado import Soldado
 
 
 COSTOS_SOLDADO = {

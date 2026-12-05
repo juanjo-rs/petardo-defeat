@@ -1,4 +1,4 @@
-from soldado import Soldado
+from .soldado import Soldado
 
 class Torre:
     

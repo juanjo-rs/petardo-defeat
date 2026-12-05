@@ -1,13 +1,14 @@
-from verticeGE import VerticeGE
-from verticeGM import VerticeGM
-from aristaGE import AristaGE
-from aristaGM import AristaGM
-from grafoGE import GrafoGE
-from grafoGM import GrafoGM
-from convoyGM import Convoy
-from unidadGM import UnidadEnemiga
-from torre import Torre
-from soldado import Soldado
+import _paths
+from ge.verticeGE import VerticeGE
+from gm.verticeGM import VerticeGM
+from ge.aristaGE import AristaGE
+from gm.aristaGM import AristaGM
+from ge.grafoGE import GrafoGE
+from gm.grafoGM import GrafoGM
+from gm.convoyGM import Convoy
+from gm.unidadGM import UnidadEnemiga
+from ge.torre import Torre
+from ge.soldado import Soldado
 
 
 def crear_arista(id, u, v, pie, moto=1.0, es_puente=False, resistencia=3, reconstruccion=5.0, personas=1):

@@ -1,9 +1,10 @@
-from verticeGE import VerticeGE, TIPO_BASE, TIPO_CANDIDATO
-from grafo import Grafo
 from collections import deque
-from torre import Torre
-from soldado import Soldado
-from desplazamiento import Desplazamiento
+
+from grafo import Grafo
+from .desplazamiento import Desplazamiento
+from .soldado import Soldado
+from .torre import Torre
+from .verticeGE import VerticeGE, TIPO_BASE, TIPO_CANDIDATO
 class GrafoGE(Grafo):
     
     def __init__(self, base: VerticeGE, cantidad_k, personal_disponible,d0=1.0, beta=0.0):

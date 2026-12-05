@@ -1,11 +1,12 @@
-from verticeGM import VerticeGM
-from aristaGM import AristaGM
-from grafoGM import GrafoGM
-from convoyGM import Convoy
-from unidadGM import UnidadEnemiga
-from verticeGE import VerticeGE
-from torre import Torre
-from soldado import Soldado
+import _paths
+from gm.verticeGM import VerticeGM
+from gm.aristaGM import AristaGM
+from gm.grafoGM import GrafoGM
+from gm.convoyGM import Convoy
+from gm.unidadGM import UnidadEnemiga
+from ge.verticeGE import VerticeGE
+from ge.torre import Torre
+from ge.soldado import Soldado
 
 # 1. Prueba basica existente (completar_tramo)
 e = VerticeGM("E", (0, 0), True, False)

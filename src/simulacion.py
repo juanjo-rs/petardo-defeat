@@ -1,4 +1,5 @@
 import json
+from validador_escenario import validar_escenario
 
 class Simulacion:
 
@@ -59,9 +60,9 @@ class Simulacion:
 
     @staticmethod
     def construir_gm(datos_gm):
-        from verticeGM import VerticeGM
-        from aristaGM import AristaGM
-        from grafoGM import GrafoGM
+        from gm.verticeGM import VerticeGM
+        from gm.aristaGM import AristaGM
+        from gm.grafoGM import GrafoGM
 
         gm = GrafoGM(dirigido=False)
         vertices = {}
@@ -94,8 +95,8 @@ class Simulacion:
 
     @staticmethod
     def construir_convoy(grafo_gm, datos_convoy):
-        from unidadGM import UnidadEnemiga
-        from convoyGM import Convoy
+        from gm.unidadGM import UnidadEnemiga
+        from gm.convoyGM import Convoy
 
         unidades = []
         contador = 1
@@ -116,9 +117,9 @@ class Simulacion:
 
     @staticmethod
     def construir_ge(datos_ge, k_torres, d0, beta):
-        from verticeGE import VerticeGE
-        from grafoGE import GrafoGE
-        from aristaGE import AristaGE
+        from ge.verticeGE import VerticeGE
+        from ge.grafoGE import GrafoGE
+        from ge.aristaGE import AristaGE
 
         vertices = {}
         for v in datos_ge["vertices"]:
@@ -164,6 +165,10 @@ class Simulacion:
     @staticmethod
     def desde_json(ruta):
         datos = Simulacion.cargar_json(ruta)
+        errores = validar_escenario(datos)
+        if errores:
+            raise ValueError("Escenario invalido: " + "; ".join(errores))
+
         gm = Simulacion.construir_gm(datos["gm"])
         ge = Simulacion.construir_ge(
             datos["ge"],

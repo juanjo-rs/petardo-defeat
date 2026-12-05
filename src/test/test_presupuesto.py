@@ -1,6 +1,7 @@
+import _paths
 from presupuesto import Presupuesto, comprar_soldado
-from soldado import Soldado
-from verticeGE import VerticeGE
+from ge.soldado import Soldado
+from ge.verticeGE import VerticeGE
 
 # 1. Prueba basica de Presupuesto: puede_gastar, reservar, confirmar, liberar, ingresar
 p = Presupuesto(500)
