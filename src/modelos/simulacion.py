@@ -32,6 +32,10 @@ class Simulacion:
         for e in eventos_desp:
             eventos.append(str(e))
 
+        eventos_vuelos = self.grafo_ge.avanzar_vuelos(dt)
+        for e in eventos_vuelos:
+            eventos.append(str(e))
+
         torres = self.grafo_ge.torres
         self.convoy.avanzar_tiempo(dt, torres, self.alpha)
         self.convoy.aplicar_ataques_torres(torres, dt, self.tiempo)
@@ -62,9 +66,9 @@ class Simulacion:
 
     @staticmethod
     def construir_gm(datos_gm):
-        from gm.verticeGM import VerticeGM
-        from gm.aristaGM import AristaGM
-        from gm.grafoGM import GrafoGM
+        from modelos.gm.verticeGM import VerticeGM
+        from modelos.gm.aristaGM import AristaGM
+        from modelos.gm.grafoGM import GrafoGM
 
         gm = GrafoGM(dirigido=False)
         vertices = {}
@@ -97,8 +101,8 @@ class Simulacion:
 
     @staticmethod
     def construir_convoy(grafo_gm, datos_convoy):
-        from gm.unidadGM import UnidadEnemiga
-        from gm.convoyGM import Convoy
+        from modelos.gm.unidadGM import UnidadEnemiga
+        from modelos.gm.convoyGM import Convoy
 
         unidades = []
         contador = 1
@@ -119,9 +123,9 @@ class Simulacion:
 
     @staticmethod
     def construir_ge(datos_ge, k_torres, d0, beta):
-        from ge.verticeGE import VerticeGE
-        from ge.grafoGE import GrafoGE
-        from ge.aristaGE import AristaGE
+        from modelos.ge.verticeGE import VerticeGE
+        from modelos.ge.grafoGE import GrafoGE
+        from modelos.ge.aristaGE import AristaGE
 
         vertices = {}
         for v in datos_ge["vertices"]:
@@ -179,7 +183,7 @@ class Simulacion:
             datos["beta"],
         )
         convoy = Simulacion.construir_convoy(gm, datos["convoy"])
-        from presupuesto import Presupuesto
+        from modelos.presupuesto import Presupuesto
 
         presupuesto = Presupuesto(datos.get("presupuesto_inicial", 0))
         sim = Simulacion(

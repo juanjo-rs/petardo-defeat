@@ -1,12 +1,12 @@
 import _paths
-from gm.verticeGM import VerticeGM
-from gm.aristaGM import AristaGM
-from gm.grafoGM import GrafoGM
-from gm.unidadGM import UnidadEnemiga
-from gm.convoyGM import Convoy
-from ge.verticeGE import VerticeGE, TIPO_BASE
-from ge.grafoGE import GrafoGE
-from simulacion import Simulacion
+from modelos.gm.verticeGM import VerticeGM
+from modelos.gm.aristaGM import AristaGM
+from modelos.gm.grafoGM import GrafoGM
+from modelos.gm.unidadGM import UnidadEnemiga
+from modelos.gm.convoyGM import Convoy
+from modelos.ge.verticeGE import VerticeGE, TIPO_BASE
+from modelos.ge.grafoGE import GrafoGE
+from modelos.simulacion import Simulacion
 
 
 e = VerticeGM("E", (1, 1), True, False)

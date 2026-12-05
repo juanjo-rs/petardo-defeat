@@ -1,7 +1,7 @@
 import _paths
-from gm.verticeGM import VerticeGM
-from gm.aristaGM import AristaGM
-from gm.grafoGM import GrafoGM
+from modelos.gm.verticeGM import VerticeGM
+from modelos.gm.aristaGM import AristaGM
+from modelos.gm.grafoGM import GrafoGM
 
 e = VerticeGM("E", (0, 0), True, False)
 m = VerticeGM("M", (5, 0), False, False)

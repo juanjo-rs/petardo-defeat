@@ -1,4 +1,4 @@
-from arista import Arista
+from modelos.arista import Arista
 
 
 class AristaGM(Arista):

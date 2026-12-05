@@ -1,4 +1,4 @@
-from vertice import Vertice
+from modelos.vertice import Vertice
 
 
 class VerticeGM(Vertice):

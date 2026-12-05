@@ -1,7 +1,8 @@
 from collections import deque
 
-from grafo import Grafo
+from modelos.grafo import Grafo
 from .desplazamiento import Desplazamiento
+from .helicoptero import Helicoptero
 from .soldado import Soldado
 from .torre import Torre
 from .verticeGE import VerticeGE, TIPO_BASE, TIPO_CANDIDATO
@@ -26,6 +27,10 @@ class GrafoGE(Grafo):
         self.registro_eventos = []  # (logical time, message) so the GUI can explain what happened
         self.tiempo_actual = 0.0  # logical clock (the simulation will drive it)
         self._contador_desplazamientos = 0
+        self.helicopteros = []
+        # Clock used by the flights. It advances by dt on every avanzar_vuelos call, exactly like the
+        # ground movements, so both stay aligned with the simulation clock in any call order.
+        self.reloj_vuelos = 0.0
 
     def agregarVertice(self, vertice: VerticeGE):
         # Exactly one base per scenario
@@ -41,8 +46,10 @@ class GrafoGE(Grafo):
         self.base.soldados_presentes.append(soldado)
         return True
 
-    def _registrar_evento(self, mensaje):
-        self.registro_eventos.append((self.tiempo_actual, mensaje))
+    def _registrar_evento(self, mensaje, tiempo=None):
+        if tiempo is None:
+            tiempo = self.tiempo_actual
+        self.registro_eventos.append((tiempo, mensaje))
 
     def prim(self, vertice_inicial):
         if vertice_inicial not in self.vertices or vertice_inicial != self.base:
@@ -474,3 +481,180 @@ class GrafoGE(Grafo):
             self.reintentar_detenidos()
 
         return rehabilitados
+
+
+    # ------------------------------------------------------------------
+    # Air transport (section 9 of the statement)
+    #
+    # Design decisions:
+    # - The helicopter must already be at `origen` to take off (no empty pickup leg).
+    #   After an operation it stays where it landed. This keeps the authorization atomic.
+    # - The fee is paid once through a budget object (reservar + confirmar) and exactly one
+    #   use is consumed, no matter how many legs the operation has.
+    # - Slots in towers are reserved when a leg starts, so simultaneous flights and ground
+    #   movements can never exceed Torre.CAPACIDAD_MAXIMA.
+    # ------------------------------------------------------------------
+
+    def registrar_helicoptero(self, helicoptero: Helicoptero):
+        # A helicopter belongs to one graph and starts at the base unless a vertex was given
+        for h in self.helicopteros:
+            if h is helicoptero or h.id == helicoptero.id:
+                return False
+        if helicoptero.vertice_actual is None:
+            helicoptero.vertice_actual = self.base
+        elif helicoptero.vertice_actual not in self.vertices:
+            return False
+        self.helicopteros.append(helicoptero)
+        return True
+
+    def solicitar_vuelo(self, helicoptero: Helicoptero, origen: VerticeGE, destino: VerticeGE, soldados: list[Soldado], presupuesto=None):
+        # Returns (True, duration of the first leg) or (False, None).
+        # Every check comes first: if one fails the state is not modified.
+        if helicoptero not in self.helicopteros or not helicoptero.esta_disponible():
+            return (False, None)
+        if helicoptero.vertice_actual is not origen:
+            return (False, None)
+        if origen not in self.vertices or destino not in self.vertices or origen is destino:
+            return (False, None)
+        # A candidate position that was not selected as tower cannot receive soldiers
+        if destino.tipo_posicion == TIPO_CANDIDATO and destino.torre is None:
+            return (False, None)
+
+        if len(soldados) < 1 or len(soldados) > helicoptero.capacidad_maxima:
+            return (False, None)
+        for i in range(len(soldados)):
+            s = soldados[i]
+            if s not in self.soldados:
+                return (False, None)
+            if s not in origen.soldados_presentes or s.en_transito:
+                return (False, None)
+            for j in range(i + 1, len(soldados)):
+                if soldados[j] is s:
+                    return (False, None)
+
+        # Without a budget object only a free helicopter can fly
+        if presupuesto is None:
+            if helicoptero.costo > 0:
+                return (False, None)
+        elif not presupuesto.puede_gastar(helicoptero.costo):
+            return (False, None)
+
+        # From here on nothing can fail
+        if presupuesto is not None:
+            presupuesto.reservar(helicoptero.costo)
+            presupuesto.confirmar(helicoptero.costo)
+        helicoptero.usos_restantes -= 1
+        helicoptero.en_vuelo = True
+        helicoptero.soldados_abordo = list(soldados)
+        for s in soldados:
+            origen.soldados_presentes.remove(s)
+            if origen.torre is not None:
+                origen.torre.retirar_soldado(s)
+            s.en_transito = True
+
+        self._registrar_evento(f"helicoptero {helicoptero.id} despego de {origen.id} con {len(soldados)} soldados hacia {destino.id}", self.reloj_vuelos)
+        self._iniciar_tramo_vuelo(helicoptero, destino)
+        return (True, helicoptero.tiempo_restante_tramo)
+
+    def avanzar_vuelos(self, dt: float) -> list:
+        # Advances every active flight by dt seconds in chronological order, so several landings
+        # and takeoffs can happen inside one dt. Landings at the same instant are processed by
+        # helicopter id. Returns the events generated during this call.
+        inicio_registro = len(self.registro_eventos)
+        restante = dt
+        while True:
+            activos = [h for h in self.helicopteros if h.en_vuelo]
+            listos = [h for h in activos if h.tiempo_restante_tramo <= 1e-9]
+            if len(listos) > 0:
+                for h in sorted(listos, key=lambda h: str(h.id)):
+                    self._aterrizar_helicoptero(h)
+                continue
+            if len(activos) == 0 or restante <= 1e-12:
+                break
+            paso = min(restante, min(h.tiempo_restante_tramo for h in activos))
+            for h in activos:
+                h.tiempo_restante_tramo -= paso
+            self.reloj_vuelos += paso
+            restante -= paso
+        if restante > 0:
+            self.reloj_vuelos += restante
+        return self.registro_eventos[inicio_registro:]
+
+    def _iniciar_tramo_vuelo(self, h: Helicoptero, destino: VerticeGE):
+        h.destino_actual = destino
+        h.plan_paradas = [destino]
+        h.tiempo_restante_tramo = h.calcular_tiempo_vuelo(h.vertice_actual, destino)
+        h.reservas_destino = 0
+        if destino.torre is not None:
+            # Reserve only what fits: the surplus will be redistributed after landing
+            cupos = min(len(h.soldados_abordo), destino.torre.cupos_libres())
+            if cupos > 0:
+                destino.torre.reservar(h.soldados_abordo[:cupos])
+                h.reservas_destino = cupos
+
+    def _aterrizar_helicoptero(self, h: Helicoptero):
+        destino = h.plan_paradas.pop(0)
+        h.vertice_actual = destino
+        h.destino_actual = None
+        h.tiempo_restante_tramo = 0.0
+        self._registrar_evento(f"helicoptero {h.id} aterrizo en {destino.id}", self.reloj_vuelos)
+
+        if destino.torre is not None:
+            self._desembarcar_en_torre(h, destino)
+        else:
+            self._desembarcar_todos(h, destino)
+
+        if len(h.soldados_abordo) == 0:
+            h.en_vuelo = False
+            self._registrar_evento(f"helicoptero {h.id} termino su operacion en {destino.id}", self.reloj_vuelos)
+            return
+        self._redirigir_excedentes(h)
+
+    def _desembarcar_en_torre(self, h: Helicoptero, destino: VerticeGE):
+        torre = destino.torre
+        reservados = h.reservas_destino
+        h.reservas_destino = 0
+        # Our own reservation is already counted inside torre.reservas
+        disponibles = torre.cupos_libres() + reservados
+        cantidad = min(len(h.soldados_abordo), disponibles)
+        if cantidad > reservados:
+            # Slots freed after takeoff: reserve them so agregar_soldado keeps the counts exact
+            torre.reservar(h.soldados_abordo[reservados:cantidad])
+        desembarcados = h.soldados_abordo[:cantidad]
+        h.soldados_abordo = h.soldados_abordo[cantidad:]
+        for s in desembarcados:
+            torre.agregar_soldado(s, self.reloj_vuelos)
+            destino.soldados_presentes.append(s)
+        if cantidad > 0:
+            self._registrar_evento(f"helicoptero {h.id} desembarco {cantidad} soldados en {destino.id}", self.reloj_vuelos)
+
+    def _desembarcar_todos(self, h: Helicoptero, destino: VerticeGE):
+        # Non-tower positions (base, transit, heliport) accept every soldier on board
+        for s in h.soldados_abordo:
+            s.en_transito = False
+            destino.soldados_presentes.append(s)
+        if len(h.soldados_abordo) > 0:
+            self._registrar_evento(f"helicoptero {h.id} desembarco {len(h.soldados_abordo)} soldados en {destino.id}", self.reloj_vuelos)
+        h.soldados_abordo = []
+
+    def _redirigir_excedentes(self, h: Helicoptero):
+        # Surplus goes to the closest enabled tower with free slots (distance from the
+        # helicopter's current position, ties by lexicographic id); with none, back to the base
+        actual = h.vertice_actual
+        candidatas = []
+        for v in self.vertices:
+            if v is not actual and v.torre is not None and v.torre.cupos_libres() > 0:
+                candidatas.append(v)
+        if len(candidatas) > 0:
+            candidatas.sort(key=lambda v: (actual._calcular_distancia(v.coordenadas), str(v.id)))
+            siguiente = candidatas[0]
+            self._registrar_evento(f"helicoptero {h.id} redirige {len(h.soldados_abordo)} excedentes hacia {siguiente.id}", self.reloj_vuelos)
+        else:
+            siguiente = self.base
+            self._registrar_evento(f"helicoptero {h.id} sin cupo en torres: regresa a la base con {len(h.soldados_abordo)} soldados", self.reloj_vuelos)
+
+        if siguiente is actual:
+            self._desembarcar_todos(h, actual)
+            h.en_vuelo = False
+            return
+        self._iniciar_tramo_vuelo(h, siguiente)

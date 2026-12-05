@@ -1,5 +1,5 @@
 import math
-from vertice import Vertice
+from modelos.vertice import Vertice
 
 # Valid position types for GE (section 3 of the statement)
 TIPO_BASE = "base"

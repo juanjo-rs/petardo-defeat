@@ -18,7 +18,7 @@ if str(SRC) not in sys.path:
 
 def main(ruta_escenario: str | None = None):
     import pygame
-    from simulacion import Simulacion
+    from modelos.simulacion import Simulacion
     from vista.mapa import dibujar_sim
 
     if ruta_escenario is None:

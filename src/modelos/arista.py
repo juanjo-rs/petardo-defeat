@@ -1,4 +1,4 @@
-from vertice import Vertice
+from .vertice import Vertice
 
 
 class Arista:

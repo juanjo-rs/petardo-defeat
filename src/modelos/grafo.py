@@ -1,5 +1,5 @@
-from arista import Arista
-from vertice import Vertice
+from .arista import Arista
+from .vertice import Vertice
 from collections import deque
 
 class Grafo:

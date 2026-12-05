@@ -1,5 +1,5 @@
 
-from arista import Arista
+from modelos.arista import Arista
 class AristaGE(Arista):
     
     def __init__(self,vertice_inicio,vertice_fin,habilitado,id,tiempo_pie,tiempo_moto,tiempo_reconstruccion,resistencia_max,resistencia_actual,personas_reconstruccion,es_puente=False):
