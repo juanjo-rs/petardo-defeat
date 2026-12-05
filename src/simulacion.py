@@ -1,9 +1,10 @@
 import json
 from validador_escenario import validar_escenario
 
+
 class Simulacion:
 
-    def __init__(self, grafo_ge, grafo_gm, convoy, alpha=0.0):
+    def __init__(self, grafo_ge, grafo_gm, convoy, alpha=0.0, presupuesto=None):
         self.tiempo = 0.0
         self.tiempo_max = 300.0
         self.estado = "en_curso"
@@ -11,6 +12,7 @@ class Simulacion:
         self.grafo_gm = grafo_gm
         self.convoy = convoy
         self.alpha = alpha
+        self.presupuesto = presupuesto
 
     def avanzar(self, dt):
         if self.estado != "en_curso":
@@ -177,6 +179,15 @@ class Simulacion:
             datos["beta"],
         )
         convoy = Simulacion.construir_convoy(gm, datos["convoy"])
-        sim = Simulacion(ge, gm, convoy, alpha=datos.get("alpha", 0.0))
+        from presupuesto import Presupuesto
+
+        presupuesto = Presupuesto(datos.get("presupuesto_inicial", 0))
+        sim = Simulacion(
+            ge,
+            gm,
+            convoy,
+            alpha=datos.get("alpha", 0.0),
+            presupuesto=presupuesto,
+        )
         sim.tiempo_max = datos.get("tiempo_max", 300.0)
         return sim

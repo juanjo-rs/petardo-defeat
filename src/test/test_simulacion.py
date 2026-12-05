@@ -54,5 +54,19 @@ print("ge desde json:", ge2.base.id, len(ge2.vertices))
 
 sim2 = Simulacion.desde_json(ruta)
 print("sim json:", sim2.estado, sim2.convoy.vertice_actual.id)
+assert sim2.presupuesto is not None
+print("presupuesto:", sim2.presupuesto.disponible)
 print(sim2.avanzar(2.0))
 print(sim2.estado)
+
+sim3 = Simulacion.desde_json(str(_paths.ROOT / "escenario_demo.json"))
+print(
+    "demo:",
+    sim3.estado,
+    "gm",
+    len(sim3.grafo_gm.vertices),
+    "ge",
+    len(sim3.grafo_ge.vertices),
+    "presupuesto",
+    sim3.presupuesto.disponible,
+)

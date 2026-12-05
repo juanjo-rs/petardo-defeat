@@ -1,9 +1,10 @@
 import json
+import copy
 
 import _paths
 from validador_escenario import validar_escenario
 
-# 1. JSON bueno -> sin errores
+# 1. JSON minimo bueno
 with open(_paths.ESCENARIO_MINIMO, "r", encoding="utf-8") as f:
     datos = json.load(f)
 
@@ -11,11 +12,40 @@ errores = validar_escenario(datos)
 assert errores == [], errores
 print("ok: escenario_minimo valido")
 
-# 2. Sin gm -> debe haber error
+# 2. JSON demo bueno
+ruta_demo = _paths.ROOT / "escenario_demo.json"
+with open(ruta_demo, "r", encoding="utf-8") as f:
+    demo = json.load(f)
+errores = validar_escenario(demo)
+assert errores == [], errores
+print("ok: escenario_demo valido")
+
+# 3. Sin gm
 malo = dict(datos)
 del malo["gm"]
 errores = validar_escenario(malo)
 assert any("gm" in e for e in errores), errores
 print("ok: detecta falta de gm")
+
+# 4. arista con extremo inexistente
+malo = copy.deepcopy(datos)
+malo["gm"]["aristas"][0]["fin"] = "NO_EXISTE"
+errores = validar_escenario(malo)
+assert any("NO_EXISTE" in e for e in errores), errores
+print("ok: detecta arista invalida")
+
+# 5. tiempo_max invalido
+malo = copy.deepcopy(datos)
+malo["tiempo_max"] = 0
+errores = validar_escenario(malo)
+assert any("tiempo_max" in e for e in errores), errores
+print("ok: detecta tiempo_max invalido")
+
+# 6. convoy vacio
+malo = copy.deepcopy(datos)
+malo["convoy"] = {"tanque": 0, "camion": 0, "soldado_robot": 0}
+errores = validar_escenario(malo)
+assert any("unidad" in e for e in errores), errores
+print("ok: detecta convoy vacio")
 
 print("test_validador OK")

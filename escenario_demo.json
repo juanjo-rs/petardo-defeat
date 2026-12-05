@@ -1,0 +1,50 @@
+{
+  "presupuesto_inicial": 2500,
+  "k_torres": 2,
+  "alpha": 0.5,
+  "beta": 0.1,
+  "d0": 12,
+  "tiempo_max": 300,
+  "gm": {
+    "entrada": "E",
+    "salida": "S",
+    "vertices": [
+      {"id": "E", "x": 0.0, "y": 2.0, "es_entrada": true, "es_salida": false},
+      {"id": "A", "x": 3.0, "y": 0.0, "es_entrada": false, "es_salida": false},
+      {"id": "B", "x": 3.0, "y": 4.0, "es_entrada": false, "es_salida": false},
+      {"id": "C", "x": 6.0, "y": 2.0, "es_entrada": false, "es_salida": false},
+      {"id": "S", "x": 9.0, "y": 2.0, "es_entrada": false, "es_salida": true}
+    ],
+    "aristas": [
+      {"id": "e_a", "inicio": "E", "fin": "A", "longitud": 4, "velocidad": 2},
+      {"id": "e_b", "inicio": "E", "fin": "B", "longitud": 5, "velocidad": 2},
+      {"id": "a_c", "inicio": "A", "fin": "C", "longitud": 4, "velocidad": 2},
+      {"id": "b_c", "inicio": "B", "fin": "C", "longitud": 4, "velocidad": 2},
+      {"id": "c_s", "inicio": "C", "fin": "S", "longitud": 3, "velocidad": 2}
+    ]
+  },
+  "ge": {
+    "base": "B1",
+    "personal_disponible": 8,
+    "vertices": [
+      {"id": "B1", "x": 1.0, "y": 2.0, "tipo": "base", "radio_vigilancia": 0, "altura": 0},
+      {"id": "T1", "x": 3.0, "y": 1.0, "tipo": "transito", "radio_vigilancia": 0, "altura": 0},
+      {"id": "C1", "x": 4.0, "y": 3.5, "tipo": "candidato a torre", "radio_vigilancia": 3.5, "altura": 2},
+      {"id": "C2", "x": 7.0, "y": 1.5, "tipo": "candidato a torre", "radio_vigilancia": 3.0, "altura": 2},
+      {"id": "H1", "x": 2.0, "y": 3.5, "tipo": "helipuerto", "radio_vigilancia": 0, "altura": 0}
+    ],
+    "aristas": [
+      {"id": "ge1", "inicio": "B1", "fin": "T1", "tiempo_pie": 2.0, "tiempo_moto": 1.0},
+      {"id": "ge2", "inicio": "T1", "fin": "C1", "tiempo_pie": 2.5, "tiempo_moto": 1.2},
+      {"id": "ge3", "inicio": "B1", "fin": "H1", "tiempo_pie": 1.5, "tiempo_moto": 0.8},
+      {"id": "ge4", "inicio": "H1", "fin": "C1", "tiempo_pie": 2.0, "tiempo_moto": 1.0},
+      {"id": "ge5", "inicio": "C1", "fin": "C2", "tiempo_pie": 3.0, "tiempo_moto": 1.5, "es_puente": true, "resistencia_max": 3, "resistencia_actual": 3, "tiempo_reconstruccion": 8, "personas_reconstruccion": 2},
+      {"id": "ge6", "inicio": "T1", "fin": "C2", "tiempo_pie": 4.0, "tiempo_moto": 2.0}
+    ]
+  },
+  "convoy": {
+    "tanque": 1,
+    "camion": 2,
+    "soldado_robot": 1
+  }
+}
