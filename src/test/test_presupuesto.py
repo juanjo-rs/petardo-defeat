@@ -78,12 +78,12 @@ assert p3.disponible == 100 and p3.reservado == 0 and p3.gastado == 500
 print("Test 2 (comprar_soldado con reservar/confirmar y resumen): OK")
 
 # 3. Prueba de recompensas al destruir unidades cuadrando con Presupuesto/HUD
-from verticeGM import VerticeGM
-from aristaGM import AristaGM
-from grafoGM import GrafoGM
-from convoyGM import Convoy
-from unidadGM import UnidadEnemiga
-from torre import Torre
+from modelos.gm.verticeGM import VerticeGM
+from modelos.gm.aristaGM import AristaGM
+from modelos.gm.grafoGM import GrafoGM
+from modelos.gm.convoyGM import Convoy
+from modelos.gm.unidadGM import UnidadEnemiga
+from modelos.ge.torre import Torre
 
 e = VerticeGM("E", (1, 1), True, False)
 s = VerticeGM("S", (11, 1), False, True)

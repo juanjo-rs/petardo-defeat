@@ -53,3 +53,13 @@ src/
   test/        # pruebas
   validador_escenario.py
 ```
+
+## Presupuesto y costos de soldados
+
+- **Costos de soldados:** `infanteria` = $100, `francotirador` = $300, `artillero` = $500.
+- **Reglas de gasto (`Presupuesto`):**
+  - `reservar(monto)`: descuenta de `disponible` y suma a `reservado` si hay saldo suficiente.
+  - `confirmar(monto)`: mueve de `reservado` a `gastado` (al comprar en `GrafoGE` o confirmar compra/vuelo).
+  - `liberar(monto)`: devuelve de `reservado` a `disponible` si una operación se cancela.
+  - `ingresar(monto)`: suma a `disponible` y a `total_ingresado` (ej. recompensas al eliminar unidades del convoy).
+  - **Invariante contable:** siempre se cumple `disponible + reservado + gastado == total_ingresado`.
