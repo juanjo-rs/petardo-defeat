@@ -2,12 +2,15 @@
 
 Simulación de defensa con dos grafos (GM laberinto + GE elevado), convoy enemigo, torres, presupuesto, helicópteros y vista en Pygame.
 
+Ruta local recomendada (fuera de OneDrive): `C:\Users\user\dev\ComandantPtardo`
+
 ## Requisitos
 
 - Python 3.10+ (probado también en 3.14)
 - Dependencias:
 
 ```powershell
+cd C:\Users\user\dev\ComandantPtardo
 pip install -r requirements.txt
 ```
 
@@ -15,51 +18,59 @@ En Python 3.14 usar `pygame-ce` (ya viene en `requirements.txt`).
 
 ## Correr el juego
 
-Desde la carpeta `src`:
-
 ```powershell
-cd src
+cd C:\Users\user\dev\ComandantPtardo\src
 python -m vista.main
 ```
 
 O desde la raíz:
 
 ```powershell
+cd C:\Users\user\dev\ComandantPtardo
 $env:PYTHONPATH="src"
 python -m vista.main
 ```
 
-Escenarios en la raíz: `escenario_minimo.json`, `escenario_demo.json`.
+1. Elige un JSON (`escenario_minimo.json` o `escenario_demo.json`, o súbelo con **O**).
+2. Lee el tutorial de 3 pasos.
+3. En combate el juego **empieza en pausa**: compra y envía tropas; luego **ESPACIO**.
+4. La caja amarilla **QUE HACER AHORA** indica el siguiente paso.
+
+Controles rápidos: `1/2/3` comprar · clic izq/der origen/destino · `D` enviar · `ESPACIO` pausa · `I` ayuda · `R` reiniciar · `L` leyenda.
 
 ## Tests
 
 ```powershell
-python src/test/test_validador.py
-python src/test/test_simulacion.py
-python src/test/test_integracion.py
-python src/test/test_presupuesto.py
-python src/test/test_convoy_gm.py
-python src/test/test_grafo_gm.py
-python src/test/test_grafo_ge.py
-python src/test/test_helicoptero.py
+cd C:\Users\user\dev\ComandantPtardo
+python src/test/run_all.py
 ```
+
+## Documentación
+
+- [Manual de usuario](docs/manual_usuario.md)
+- [Manual técnico](docs/manual_tecnico.md)
 
 ## Estructura
 
 ```
 src/
-  modelos/     # GE, GM, simulacion, presupuesto
-  vista/       # Pygame
-  test/        # pruebas
+  modelos/              # GE, GM, simulacion, presupuesto
+  vista/                # Pygame + guia de juego
+  test/                 # pruebas (sin Pygame obligatorias)
   validador_escenario.py
+docs/
+  manual_usuario.md
+  manual_tecnico.md
+escenario_minimo.json
+escenario_demo.json
 ```
 
 ## Presupuesto y costos de soldados
 
-- **Costos de soldados:** `infanteria` = $100, `francotirador` = $300, `artillero` = $500.
-- **Reglas de gasto (`Presupuesto`):**
-  - `reservar(monto)`: descuenta de `disponible` y suma a `reservado` si hay saldo suficiente.
-  - `confirmar(monto)`: mueve de `reservado` a `gastado` (al comprar en `GrafoGE` o confirmar compra/vuelo).
-  - `liberar(monto)`: devuelve de `reservado` a `disponible` si una operación se cancela.
-  - `ingresar(monto)`: suma a `disponible` y a `total_ingresado` (ej. recompensas al eliminar unidades del convoy).
-  - **Invariante contable:** siempre se cumple `disponible + reservado + gastado == total_ingresado`.
+- **Costos:** `infanteria` = $100, `francotirador` = $300, `artillero` = $500.
+- **Reglas (`Presupuesto`):**
+  - `reservar` → `disponible` baja, `reservado` sube
+  - `confirmar` → `reservado` pasa a `gastado`
+  - `liberar` → cancela reserva
+  - `ingresar` → recompensas al eliminar enemigos
+  - Invariante: `disponible + reservado + gastado == total_ingresado`
