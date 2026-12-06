@@ -136,8 +136,10 @@ def dibujar_panel_lateral(
         y += alto_g + 8
 
     # 1. Tactical KPIs
-    disp = sim.presupuesto.disponible if sim.presupuesto else 0
-    res = sim.presupuesto.reservado if sim.presupuesto else 0
+    resumen_p = sim.presupuesto.resumen() if sim.presupuesto else {"disponible": 0, "reservado": 0, "gastado": 0}
+    disp = resumen_p["disponible"]
+    res = resumen_p["reservado"]
+    gast = resumen_p["gastado"]
     cob = sim.grafo_ge.cobertura_total(list(sim.grafo_gm.obtener_aristas()))
     puentes_rotos = sum(
         1 for a in sim.grafo_ge.obtener_aristas() if getattr(a, "es_puente", False) and not getattr(a, "habilitado", True)
@@ -146,7 +148,7 @@ def dibujar_panel_lateral(
     screen.blit(font.render("PANEL TACTICO", True, COLOR_TEXTO), (x0 + pad, y))
     y += 22
     screen.blit(
-        font_chica.render(f"Presupuesto: ${disp:.0f}  (Reservado: ${res:.0f})", True, (130, 235, 160)),
+        font_chica.render(f"Presupuesto: ${disp:.0f}  (Res: ${res:.0f} | Gast: ${gast:.0f})", True, (130, 235, 160)),
         (x0 + pad, y),
     )
     y += 17

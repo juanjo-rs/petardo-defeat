@@ -68,9 +68,11 @@ escenario_demo.json
 ## Presupuesto y costos de soldados
 
 - **Costos:** `infanteria` = $100, `francotirador` = $300, `artillero` = $500.
+- **Recompensas por baja:** `soldado_robot` = +$50, `camion` = +$100, `tanque` = +$150.
 - **Reglas (`Presupuesto`):**
   - `reservar` → `disponible` baja, `reservado` sube
   - `confirmar` → `reservado` pasa a `gastado`
   - `liberar` → cancela reserva
-  - `ingresar` → recompensas al eliminar enemigos
+  - `ingresar` → suma recompensas a `disponible` y `total_ingresado`
   - Invariante: `disponible + reservado + gastado == total_ingresado`
+- **Ejemplo numérico:** inicio con `$500` (`disp=500, res=0, gast=0, total=500`) → compras 1 `francotirador` (`$300` en `GrafoGE` se confirma: `disp=200, res=0, gast=300`) → reservas `$100` para vuelo (`disp=100, res=100, gast=300`) → eliminas 1 `camion` (`+$100`: `disp=200, res=100, gast=300, total=600`). Siempre `200 + 100 + 300 == 600`.

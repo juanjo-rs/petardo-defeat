@@ -2,6 +2,8 @@ import math
 
 
 class Convoy:
+    """Enemy convoy navigating GrafoGM with dynamic risk-aware Dijkstra routing."""
+
     def __init__(self, grafo_inferior, unidades_iniciales: list):
         self.grafo = grafo_inferior
         self.unidades = unidades_iniciales
@@ -13,12 +15,15 @@ class Convoy:
         self.tiempo_transcurrido = 0.0
 
     def unidades_vivas(self) -> list:
+        """Return all enemy units that are still alive."""
         return [u for u in self.unidades if u.viva]
 
     def llego_a_salida(self) -> bool:
+        """Return True if the convoy has reached the exit vertex."""
         return self.vertice_actual == self.grafo.vertice_salida
 
     def recalcular_pesos(self, torres_activas: list, alpha: float):
+        """Update dynamic edge weights w(e) = t(e) + alpha * P(e) for all corridors."""
         for arista in self.grafo.obtener_aristas():
             tiempo_e = arista.tiempo_recorrido
             peligro_promedio = self._calcular_peligro_corredor(arista, torres_activas)
@@ -26,6 +31,7 @@ class Convoy:
             arista.peso_dinamico = tiempo_e + (alpha * daño_potencial)
 
     def tomar_decision_interseccion(self, torres_activas: list = None, alpha: float = 0.0):
+        """Choose the next corridor at the current vertex using Dijkstra."""
         if self.vertice_actual is None or self.vertice_actual == self.grafo.vertice_salida:
             return
 
@@ -52,6 +58,7 @@ class Convoy:
             self.vertice_actual = None
 
     def completar_tramo(self):
+        """Finish traversing the current edge and land on the destination vertex."""
         if self.arista_actual is None or len(self.ruta_actual) < 2:
             return
         llegada = self.ruta_actual[1]
@@ -60,7 +67,7 @@ class Convoy:
         self.tiempo_restante_arista = 0.0
 
     def posicion_actual(self):
-        """Retorna las coordenadas (x, y) actuales del convoy."""
+        """Return the convoy's current (x, y) coordinates."""
         if self.vertice_actual is not None:
             return self.vertice_actual.coordenadas
         if self.arista_actual is not None and self.vertice_anterior is not None and len(self.ruta_actual) > 1:
@@ -193,6 +200,7 @@ class Convoy:
         return [inicio, medio, fin]
 
     def _calcular_peligro_corredor(self, arista, torres_activas: list) -> float:
+        """Compute average tower DPS across sampled points along an edge."""
         if not torres_activas:
             return 0.0
         puntos = self._puntos_muestreo_arista(arista)
