@@ -98,7 +98,7 @@ torre_v.torre.reservar([art])
 torre_v.torre.agregar_soldado(art)
 
 p_combate = Presupuesto(200)
-convoy = Convoy(gm, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # recompensas: 50 + 100 = 150
+convoy = Convoy(gm, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # recompensas: 50 + 100 = 150
 convoy.avanzar_tiempo(1.0, [torre_v], alpha=0.0)
 res_ataque = convoy.aplicar_ataques_torres([torre_v], dt=5.0, presupuesto=p_combate)  # 100 dano en area -> mata ambas
 assert len(res_ataque["eliminadas"]) == 2

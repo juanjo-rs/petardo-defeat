@@ -1,3 +1,5 @@
+import math
+
 class Helicoptero:
     # A helicopter carries up to 4 soldiers between positions of the elevated graph (GE).
     # One operation = takeoff + every landing of the surplus distribution + the return to
@@ -6,10 +8,22 @@ class Helicoptero:
     CAPACIDAD_MAXIMA = 4
 
     def __init__(self, id, velocidad: float, costo: float, usos_maximos: int, vertice_actual=None):
-        if velocidad <= 0:
-            raise ValueError("la velocidad del helicoptero debe ser positiva")
-        if costo < 0:
-            raise ValueError("el costo del helicoptero no puede ser negativo")
+        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
+            raise ValueError("id de helicoptero debe ser texto o entero no vacio")
+        if (
+            not isinstance(velocidad, (int, float))
+            or isinstance(velocidad, bool)
+            or not math.isfinite(velocidad)
+            or velocidad <= 0
+        ):
+            raise ValueError("la velocidad del helicoptero debe ser finita y positiva")
+        if (
+            not isinstance(costo, (int, float))
+            or isinstance(costo, bool)
+            or not math.isfinite(costo)
+            or costo < 0
+        ):
+            raise ValueError("el costo del helicoptero debe ser finito y no negativo")
         if not isinstance(usos_maximos, int) or usos_maximos <= 0:
             raise ValueError("los usos maximos deben ser un entero positivo")
         self.id = id

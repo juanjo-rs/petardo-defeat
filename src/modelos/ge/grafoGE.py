@@ -32,11 +32,16 @@ class GrafoGE(Grafo):
         # ground movements, so both stay aligned with the simulation clock in any call order.
         self.reloj_vuelos = 0.0
 
-    def agregarVertice(self, vertice: VerticeGE):
-        # Exactly one base per scenario
+    def _validar_vertice_para_registro(self, vertice: VerticeGE):
+        # Validate the single-base invariant during edge preflight as well as
+        # direct vertex insertion, before any endpoint can be added partially.
+        if not isinstance(vertice, VerticeGE):
+            raise TypeError("GrafoGE solo admite vertices VerticeGE")
         if vertice.tipo_posicion == TIPO_BASE and vertice is not self.base:
             raise ValueError("el escenario solo puede tener una base")
-        super().agregarVertice(vertice)
+
+    def agregarVertice(self, vertice: VerticeGE):
+        return super().agregarVertice(vertice)
 
     def registrar_soldado(self, soldado: Soldado):
         # A purchased soldier appears at the base
@@ -308,6 +313,25 @@ class GrafoGE(Grafo):
         self._registrar_evento(f"desplazamiento {desplazamiento.id} iniciado de {origen.id} a {destino.id} en {medio}")
         return (True, ruta, tiempo_total)
 
+    def tiempo_hasta_siguiente_evento_desplazamiento(self):
+        """Smallest positive time until an active ground movement reaches a vertex."""
+        tiempos = []
+        for desplazamiento in self.desplazamientos:
+            if desplazamiento.estado != "en_curso":
+                continue
+            if desplazamiento.en_tramo:
+                restante = desplazamiento.tiempo_restante_tramo
+            elif desplazamiento.indice_tramo < len(desplazamiento.ruta):
+                arista = desplazamiento.ruta[desplazamiento.indice_tramo][2]
+                if not arista.habilitado:
+                    continue
+                restante = desplazamiento.tiempo_tramo(arista)
+            else:
+                continue
+            if isinstance(restante, (int, float)) and restante > 1e-10:
+                tiempos.append(restante)
+        return min(tiempos) if tiempos else None
+
     def avanzar_desplazamientos(self, dt: float) -> list:
         # Advances every active movement by dt seconds, leg by leg, in chronological order.
         # Returns the events generated during this call.
@@ -454,11 +478,26 @@ class GrafoGE(Grafo):
         else:
             self.cola_reconstruccion.append(arista)
 
-    def actualizar_puentes(self, dt: float) -> list:
-        # Advance all active bridge reconstructions by dt seconds
-        rehabilitados = []
+    def actualizar_puentes(self, dt: float, puentes_a_actualizar=None) -> list:
+        """Advance bridge repairs.
 
-        for arista in list(self.puentes_en_reconstruccion):
+        `puentes_a_actualizar` lets the simulation pass the bridges that were already
+        being repaired at the beginning of a logical interval. Bridges that collapse
+        during that same interval must not consume reconstruction time retroactively.
+        Direct callers may omit it to retain the original all-active behavior.
+        """
+        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or dt < 0:
+            raise ValueError("dt debe ser un numero no negativo")
+        rehabilitados = []
+        candidatas = (
+            list(self.puentes_en_reconstruccion)
+            if puentes_a_actualizar is None
+            else list(puentes_a_actualizar)
+        )
+
+        for arista in candidatas:
+            if arista not in self.puentes_en_reconstruccion:
+                continue
             if arista.avanzar_reconstruccion(dt):
                 self.puentes_en_reconstruccion.remove(arista)
                 self.personal_disponible += arista.personas_reconstruccion

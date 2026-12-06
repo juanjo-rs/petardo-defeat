@@ -10,11 +10,23 @@ TIPOS_POSICION_VALIDOS = (
 
 
 def _es_numero_finito(valor) -> bool:
-    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and math.isfinite(valor)
+    if not isinstance(valor, (int, float)) or isinstance(valor, bool):
+        return False
+    try:
+        return math.isfinite(valor)
+    except (OverflowError, TypeError, ValueError):
+        return False
 
 
 def _es_entero(valor) -> bool:
     return isinstance(valor, int) and not isinstance(valor, bool)
+
+
+def _id_valido(valor) -> bool:
+    """Scenario identifiers are non-empty strings or integers (never booleans)."""
+    if isinstance(valor, bool) or not isinstance(valor, (str, int)):
+        return False
+    return not isinstance(valor, str) or bool(valor.strip())
 
 
 def _ids_vertices(vertices):
@@ -24,7 +36,7 @@ def _ids_vertices(vertices):
         if not isinstance(v, dict):
             continue
         vid = v.get("id")
-        if vid is None or (isinstance(vid, str) and not vid.strip()):
+        if not _id_valido(vid):
             continue
         if vid in vistos:
             duplicados.add(vid)
@@ -35,14 +47,14 @@ def _ids_vertices(vertices):
 def _validar_aristas(nombre, aristas, ids_vertices, errores):
     if not isinstance(aristas, list):
         errores.append(f"{nombre}.aristas debe ser una lista")
-        return []
+        return set()
     ids_arista = set()
     for i, a in enumerate(aristas):
         if not isinstance(a, dict):
             errores.append(f"{nombre}.aristas[{i}] debe ser un objeto")
             continue
         aid = a.get("id")
-        if aid is None or (isinstance(aid, str) and not aid.strip()):
+        if not _id_valido(aid):
             errores.append(f"{nombre}.aristas[{i}] sin id valido")
         elif aid in ids_arista:
             errores.append(f"{nombre}.aristas id duplicado: {aid}")
@@ -51,11 +63,15 @@ def _validar_aristas(nombre, aristas, ids_vertices, errores):
 
         inicio = a.get("inicio")
         fin = a.get("fin")
-        if inicio not in ids_vertices:
+        if not _id_valido(inicio):
+            errores.append(f"{nombre}.aristas[{i}] inicio debe ser un identificador valido")
+        elif inicio not in ids_vertices:
             errores.append(f"{nombre}.aristas[{i}] inicio '{inicio}' no esta en vertices")
-        if fin not in ids_vertices:
+        if not _id_valido(fin):
+            errores.append(f"{nombre}.aristas[{i}] fin debe ser un identificador valido")
+        elif fin not in ids_vertices:
             errores.append(f"{nombre}.aristas[{i}] fin '{fin}' no esta en vertices")
-        if inicio is not None and fin is not None and inicio == fin:
+        if _id_valido(inicio) and _id_valido(fin) and inicio == fin:
             errores.append(f"{nombre}.aristas[{i}] no puede conectar un vertice consigo mismo")
     return ids_arista
 
@@ -121,7 +137,7 @@ def validar_escenario(datos: dict) -> list[str]:
                     errores.append(f"gm.vertices[{i}] debe ser un objeto")
                     continue
                 vid = v.get("id")
-                if vid is None or (isinstance(vid, str) and not vid.strip()):
+                if not _id_valido(vid):
                     errores.append(f"gm.vertices[{i}] sin id valido")
                 if not _es_numero_finito(v.get("x")) or not _es_numero_finito(v.get("y")):
                     errores.append(f"gm.vertice '{vid}' debe tener coordenadas x, y finitas")
@@ -135,10 +151,10 @@ def validar_escenario(datos: dict) -> list[str]:
 
             entrada = gm.get("entrada")
             salida = gm.get("salida")
-            if entrada is not None and entrada not in ids_gm:
-                errores.append(f"gm.entrada '{entrada}' no esta en vertices")
-            if salida is not None and salida not in ids_gm:
-                errores.append(f"gm.salida '{salida}' no esta en vertices")
+            if not _id_valido(entrada) or entrada not in ids_gm:
+                errores.append(f"gm.entrada '{entrada}' no es un identificador valido de vertices")
+            if not _id_valido(salida) or salida not in ids_gm:
+                errores.append(f"gm.salida '{salida}' no es un identificador valido de vertices")
             if entrada is not None and salida is not None and entrada == salida:
                 errores.append("gm.entrada y gm.salida no pueden ser el mismo vertice")
             if len(entradas_marcadas) != 1 or (entrada is not None and entradas_marcadas != [entrada]):
@@ -193,7 +209,7 @@ def validar_escenario(datos: dict) -> list[str]:
                     errores.append(f"ge.vertices[{i}] debe ser un objeto")
                     continue
                 vid = v.get("id")
-                if vid is None or (isinstance(vid, str) and not vid.strip()):
+                if not _id_valido(vid):
                     errores.append(f"ge.vertices[{i}] sin id valido")
 
                 x = v.get("x")
@@ -204,7 +220,7 @@ def validar_escenario(datos: dict) -> list[str]:
                 tipo = v.get("tipo")
                 if tipo not in TIPOS_POSICION_VALIDOS:
                     errores.append(f"ge.vertice '{vid}' tipo invalido: {tipo}")
-                else:
+                elif _id_valido(vid):
                     tipos_por_id[vid] = tipo
                     if tipo == "base":
                         bases_encontradas.append(vid)
@@ -222,11 +238,10 @@ def validar_escenario(datos: dict) -> list[str]:
                 errores.append(f"ge debe tener exactamente una base (se encontraron {len(bases_encontradas)})")
 
             base = ge.get("base")
-            if base is not None:
-                if base not in ids_ge:
-                    errores.append(f"ge.base '{base}' no esta en vertices")
-                elif tipos_por_id.get(base) != "base":
-                    errores.append(f"ge.base '{base}' debe tener tipo 'base'")
+            if not _id_valido(base) or base not in ids_ge:
+                errores.append(f"ge.base '{base}' no es un identificador valido de vertices")
+            elif tipos_por_id.get(base) != "base":
+                errores.append(f"ge.base '{base}' debe tener tipo 'base'")
 
             aristas_ge = ge.get("aristas")
             _validar_aristas("ge", aristas_ge, ids_ge, errores)
@@ -313,7 +328,7 @@ def validar_escenario(datos: dict) -> list[str]:
                 errores.append(f"helicopteros[{i}] debe ser un objeto")
                 continue
             hid = h.get("id")
-            if hid is None or (isinstance(hid, str) and not hid.strip()):
+            if not _id_valido(hid):
                 errores.append(f"helicopteros[{i}] sin id valido")
             elif hid in ids_heli:
                 errores.append(f"helicopteros id duplicado: {hid}")
@@ -326,23 +341,16 @@ def validar_escenario(datos: dict) -> list[str]:
             if not _es_entero(h.get("usos_maximos")) or h["usos_maximos"] <= 0:
                 errores.append(f"helicoptero '{hid}' usos_maximos debe ser entero > 0")
             vertice_inicial = h.get("vertice_inicial")
-            if vertice_inicial is not None and ids_ge_para_heli and vertice_inicial not in ids_ge_para_heli:
+            if vertice_inicial is not None and (
+                not _id_valido(vertice_inicial)
+                or (ids_ge_para_heli and vertice_inicial not in ids_ge_para_heli)
+            ):
                 errores.append(
-                    f"helicoptero '{hid}' vertice_inicial '{vertice_inicial}' no esta en ge.vertices"
+                    f"helicoptero '{hid}' vertice_inicial '{vertice_inicial}' no es un identificador valido de ge.vertices"
                 )
 
-    # k_torres cannot exceed candidate tower positions
-    if isinstance(ge, dict) and isinstance(ge.get("vertices"), list) and "k_torres" in datos:
-        n_candidatos = sum(
-            1
-            for v in ge["vertices"]
-            if isinstance(v, dict) and v.get("tipo") == "candidato a torre"
-        )
-        k_torres = datos.get("k_torres")
-        if _es_entero(k_torres) and k_torres > n_candidatos:
-            errores.append(
-                f"k_torres ({k_torres}) no puede superar candidatos a torre ({n_candidatos})"
-            )
+    # K is a maximum, not an exact requirement. The tower-selection algorithm
+    # already stops when no candidate contributes additional corridor coverage.
 
     # Validate entry -> exit path in GM using GrafoGM.validar_entrada_salida
     if gm_estructuralmente_valido:

@@ -57,11 +57,21 @@ errores = validar_escenario(malo)
 assert any("vertice_inicial" in e for e in errores), errores
 print("ok: detecta heli con vertice invalido")
 
-# 8. k_torres mayor que candidatos
+# 8. K representa un maximo: puede superar el numero de candidatos.
 malo = copy.deepcopy(datos)
 malo["k_torres"] = 99
 errores = validar_escenario(malo)
-assert any("k_torres" in e for e in errores), errores
-print("ok: detecta k_torres excesivo")
+assert errores == [], errores
+print("ok: permite K superior a los candidatos")
+
+# 9. Identificadores JSON no hashables producen errores descriptivos, no TypeError.
+malo = copy.deepcopy(datos)
+malo["gm"]["vertices"][1]["id"] = ["id-invalido"]
+malo["gm"]["aristas"][0]["inicio"] = {"id": "E"}
+malo["ge"]["vertices"][1]["id"] = ["otro-id-invalido"]
+malo["helicopteros"][0]["vertice_inicial"] = ["B1"]
+errores = validar_escenario(malo)
+assert errores and any("identificador" in e or "id valido" in e for e in errores), errores
+print("ok: detecta identificadores JSON malformados sin lanzar excepciones")
 
 print("test_validador OK")

@@ -82,7 +82,7 @@ assert [v.id for v in rutas_con_miedo[0]] == ["E", "B", "S"]
 print("Test 2 (peligro real + ruta menos castigada con alpha > 0): OK")
 
 # 3. Prueba de avanzar_tiempo(dt) + combate (torres disparan segun alcance)
-convoy3 = Convoy(g2, [UnidadEnemiga("u1", "moto"), UnidadEnemiga("u2", "camion")])
+convoy3 = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot"), UnidadEnemiga("u2", "camion")])
 convoy3.recalcular_pesos([v_torre], alpha=0.0)  # ira por E -> A -> S (donde esta T1)
 
 total_dano = 0.0
@@ -112,7 +112,7 @@ convoy_a1.tomar_decision_interseccion([v_torre], alpha=1.0)
 assert convoy_a1.arista_actual.id == "seg1"
 
 # 4b. Sin torres (incluso con alpha > 0): peso_dinamico == tiempo_recorrido, sin ataques
-convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "moto")])
+convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot")])
 convoy_sin_torres.recalcular_pesos([], alpha=5.0)
 assert c_vig1.peso_dinamico == c_vig1.tiempo_recorrido
 res_sin = convoy_sin_torres.aplicar_ataques_torres([], dt=1.0)
@@ -127,7 +127,7 @@ art_letal = Soldado("artillero")  # daño=100, freq=0.2 -> 20 dps en area
 v_torre_letal.torre.reservar([art_letal])
 v_torre_letal.torre.agregar_soldado(art_letal)
 
-convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
+convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
 convoy_muerto.avanzar_tiempo(1.0, [v_torre_letal], alpha=0.0)  # mitad de vig1 (t=2.0)
 assert convoy_muerto.vertice_actual is None and convoy_muerto.arista_actual is not None
 pos_muerte = convoy_muerto.posicion_actual()

@@ -1,0 +1,2019 @@
+git apply --check petardo-defeat-corregido-git.patchdiff --git a/src/modelos/ge/aristaGE.py b/src/modelos/ge/aristaGE.py
+index eb29bf1..b98c8c7 100644
+--- a/src/modelos/ge/aristaGE.py
++++ b/src/modelos/ge/aristaGE.py
+@@ -1,47 +1,110 @@
++import math
+ 
+ from modelos.arista import Arista
++from modelos.vertice import Vertice
++
++
+ class AristaGE(Arista):
+-    
+-    def __init__(self,vertice_inicio,vertice_fin,habilitado,id,tiempo_pie,tiempo_moto,tiempo_reconstruccion,resistencia_max,resistencia_actual,personas_reconstruccion,es_puente=False):
+-        super().__init__(vertice_inicio,vertice_fin,habilitado)
+-        self.id=id
+-        self.es_puente=es_puente
+-        self.tiempo_pie=tiempo_pie
+-        self.tiempo_moto=tiempo_moto
+-        self.tiempo_reconstruccion=tiempo_reconstruccion
+-        self.resistencia_max=resistencia_max
+-        self.resistencia_actual=resistencia_actual
+-        self.personas_reconstruccion=personas_reconstruccion
+-        self.tiempo_restante_reconstruccion=0
++    def __init__(
++        self,
++        vertice_inicio,
++        vertice_fin,
++        habilitado,
++        id,
++        tiempo_pie,
++        tiempo_moto,
++        tiempo_reconstruccion,
++        resistencia_max,
++        resistencia_actual,
++        personas_reconstruccion,
++        es_puente=False,
++    ):
++        if not isinstance(vertice_inicio, Vertice) or not isinstance(vertice_fin, Vertice):
++            raise TypeError("los extremos de AristaGE deben ser vertices")
++        if vertice_inicio is vertice_fin or vertice_inicio.id == vertice_fin.id:
++            raise ValueError("AristaGE no puede conectar un vertice consigo mismo")
++        if not isinstance(habilitado, bool):
++            raise ValueError("habilitado debe ser booleano")
++        if not isinstance(es_puente, bool):
++            raise ValueError("es_puente debe ser booleano")
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de arista debe ser texto o entero no vacio")
++
++        tiempos = {"tiempo_pie": tiempo_pie, "tiempo_moto": tiempo_moto}
++        medios_validos = 0
++        for nombre, valor in tiempos.items():
++            if valor is None:
++                continue
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++                or valor <= 0
++            ):
++                raise ValueError(f"{nombre} debe ser finito y positivo cuando el medio esta permitido")
++            medios_validos += 1
++        if medios_validos == 0:
++            raise ValueError("la arista debe permitir al menos un medio de desplazamiento")
++
++        if es_puente:
++            if not isinstance(resistencia_max, int) or isinstance(resistencia_max, bool) or resistencia_max <= 0:
++                raise ValueError("resistencia_max debe ser un entero positivo")
++            if (
++                not isinstance(resistencia_actual, int)
++                or isinstance(resistencia_actual, bool)
++                or resistencia_actual <= 0
++                or resistencia_actual > resistencia_max
++            ):
++                raise ValueError("resistencia_actual debe ser un entero positivo no mayor que resistencia_max")
++            if (
++                not isinstance(tiempo_reconstruccion, (int, float))
++                or isinstance(tiempo_reconstruccion, bool)
++                or not math.isfinite(tiempo_reconstruccion)
++                or tiempo_reconstruccion <= 0
++            ):
++                raise ValueError("tiempo_reconstruccion debe ser finito y positivo")
++            if (
++                not isinstance(personas_reconstruccion, int)
++                or isinstance(personas_reconstruccion, bool)
++                or personas_reconstruccion <= 0
++            ):
++                raise ValueError("personas_reconstruccion debe ser un entero positivo")
++
++        super().__init__(vertice_inicio, vertice_fin, habilitado)
++        self.id = id
++        self.es_puente = es_puente
++        self.tiempo_pie = tiempo_pie
++        self.tiempo_moto = tiempo_moto
++        self.tiempo_reconstruccion = tiempo_reconstruccion
++        self.resistencia_max = resistencia_max
++        self.resistencia_actual = resistencia_actual
++        self.personas_reconstruccion = personas_reconstruccion
++        self.tiempo_restante_reconstruccion = 0.0
+         self.en_reconstruccion = False
++
+     def desgastar_puente(self, medio: str) -> bool:
+-    
+-         if not self.es_puente or not self.habilitado or medio != "moto":
++        if not self.es_puente or not self.habilitado or medio != "moto":
+             return False
+ 
+-         self.resistencia_actual -= 1
+-
+-       
+-         if self.resistencia_actual <= 0:
++        self.resistencia_actual -= 1
++        if self.resistencia_actual <= 0:
+             self.resistencia_actual = 0
+             self.habilitado = False
+             self.tiempo_restante_reconstruccion = self.tiempo_reconstruccion
+             return True
++        return False
+ 
+-         return False
+-      
+     def avanzar_reconstruccion(self, dt: float) -> bool:
+-            # Advance reconstruction timer by dt seconds
++        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or not math.isfinite(dt) or dt < 0:
++            raise ValueError("dt de reconstruccion debe ser finito y no negativo")
+         if not self.en_reconstruccion:
+             return False
+ 
+         self.tiempo_restante_reconstruccion -= dt
+-
+-        if self.tiempo_restante_reconstruccion <= 0:
+-            self.tiempo_restante_reconstruccion = 0
++        if self.tiempo_restante_reconstruccion <= 1e-10:
++            self.tiempo_restante_reconstruccion = 0.0
+             self.resistencia_actual = self.resistencia_max
+             self.habilitado = True
+             self.en_reconstruccion = False
+             return True
+-
+-        return False
+\ No newline at end of file
++        return False
+diff --git a/src/modelos/ge/grafoGE.py b/src/modelos/ge/grafoGE.py
+index 17a8efc..08c6d09 100644
+--- a/src/modelos/ge/grafoGE.py
++++ b/src/modelos/ge/grafoGE.py
+@@ -32,11 +32,16 @@ class GrafoGE(Grafo):
+         # ground movements, so both stay aligned with the simulation clock in any call order.
+         self.reloj_vuelos = 0.0
+ 
+-    def agregarVertice(self, vertice: VerticeGE):
+-        # Exactly one base per scenario
++    def _validar_vertice_para_registro(self, vertice: VerticeGE):
++        # Validate the single-base invariant during edge preflight as well as
++        # direct vertex insertion, before any endpoint can be added partially.
++        if not isinstance(vertice, VerticeGE):
++            raise TypeError("GrafoGE solo admite vertices VerticeGE")
+         if vertice.tipo_posicion == TIPO_BASE and vertice is not self.base:
+             raise ValueError("el escenario solo puede tener una base")
+-        super().agregarVertice(vertice)
++
++    def agregarVertice(self, vertice: VerticeGE):
++        return super().agregarVertice(vertice)
+ 
+     def registrar_soldado(self, soldado: Soldado):
+         # A purchased soldier appears at the base
+@@ -308,6 +313,25 @@ class GrafoGE(Grafo):
+         self._registrar_evento(f"desplazamiento {desplazamiento.id} iniciado de {origen.id} a {destino.id} en {medio}")
+         return (True, ruta, tiempo_total)
+ 
++    def tiempo_hasta_siguiente_evento_desplazamiento(self):
++        """Smallest positive time until an active ground movement reaches a vertex."""
++        tiempos = []
++        for desplazamiento in self.desplazamientos:
++            if desplazamiento.estado != "en_curso":
++                continue
++            if desplazamiento.en_tramo:
++                restante = desplazamiento.tiempo_restante_tramo
++            elif desplazamiento.indice_tramo < len(desplazamiento.ruta):
++                arista = desplazamiento.ruta[desplazamiento.indice_tramo][2]
++                if not arista.habilitado:
++                    continue
++                restante = desplazamiento.tiempo_tramo(arista)
++            else:
++                continue
++            if isinstance(restante, (int, float)) and restante > 1e-10:
++                tiempos.append(restante)
++        return min(tiempos) if tiempos else None
++
+     def avanzar_desplazamientos(self, dt: float) -> list:
+         # Advances every active movement by dt seconds, leg by leg, in chronological order.
+         # Returns the events generated during this call.
+@@ -454,11 +478,26 @@ class GrafoGE(Grafo):
+         else:
+             self.cola_reconstruccion.append(arista)
+ 
+-    def actualizar_puentes(self, dt: float) -> list:
+-        # Advance all active bridge reconstructions by dt seconds
+-        rehabilitados = []
++    def actualizar_puentes(self, dt: float, puentes_a_actualizar=None) -> list:
++        """Advance bridge repairs.
+ 
+-        for arista in list(self.puentes_en_reconstruccion):
++        `puentes_a_actualizar` lets the simulation pass the bridges that were already
++        being repaired at the beginning of a logical interval. Bridges that collapse
++        during that same interval must not consume reconstruction time retroactively.
++        Direct callers may omit it to retain the original all-active behavior.
++        """
++        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or dt < 0:
++            raise ValueError("dt debe ser un numero no negativo")
++        rehabilitados = []
++        candidatas = (
++            list(self.puentes_en_reconstruccion)
++            if puentes_a_actualizar is None
++            else list(puentes_a_actualizar)
++        )
++
++        for arista in candidatas:
++            if arista not in self.puentes_en_reconstruccion:
++                continue
+             if arista.avanzar_reconstruccion(dt):
+                 self.puentes_en_reconstruccion.remove(arista)
+                 self.personal_disponible += arista.personas_reconstruccion
+diff --git a/src/modelos/ge/helicoptero.py b/src/modelos/ge/helicoptero.py
+index ed41b99..91c5b83 100644
+--- a/src/modelos/ge/helicoptero.py
++++ b/src/modelos/ge/helicoptero.py
+@@ -1,3 +1,5 @@
++import math
++
+ class Helicoptero:
+     # A helicopter carries up to 4 soldiers between positions of the elevated graph (GE).
+     # One operation = takeoff + every landing of the surplus distribution + the return to
+@@ -6,10 +8,22 @@ class Helicoptero:
+     CAPACIDAD_MAXIMA = 4
+ 
+     def __init__(self, id, velocidad: float, costo: float, usos_maximos: int, vertice_actual=None):
+-        if velocidad <= 0:
+-            raise ValueError("la velocidad del helicoptero debe ser positiva")
+-        if costo < 0:
+-            raise ValueError("el costo del helicoptero no puede ser negativo")
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de helicoptero debe ser texto o entero no vacio")
++        if (
++            not isinstance(velocidad, (int, float))
++            or isinstance(velocidad, bool)
++            or not math.isfinite(velocidad)
++            or velocidad <= 0
++        ):
++            raise ValueError("la velocidad del helicoptero debe ser finita y positiva")
++        if (
++            not isinstance(costo, (int, float))
++            or isinstance(costo, bool)
++            or not math.isfinite(costo)
++            or costo < 0
++        ):
++            raise ValueError("el costo del helicoptero debe ser finito y no negativo")
+         if not isinstance(usos_maximos, int) or usos_maximos <= 0:
+             raise ValueError("los usos maximos deben ser un entero positivo")
+         self.id = id
+diff --git a/src/modelos/ge/soldado.py b/src/modelos/ge/soldado.py
+index 8309dfc..b714c87 100644
+--- a/src/modelos/ge/soldado.py
++++ b/src/modelos/ge/soldado.py
+@@ -1,53 +1,41 @@
++class Soldado:
++    """Defensive unit with one of the three specialities defined by the project."""
+ 
++    CARACTERISTICAS = {
++        "infanteria": {"costo": 100, "dano": 10, "alcance": 5, "frecuencia": 1.0},
++        "francotirador": {"costo": 300, "dano": 50, "alcance": 20, "frecuencia": 0.5},
++        "artillero": {"costo": 500, "dano": 100, "alcance": 15, "frecuencia": 0.2},
++    }
++
++    def __init__(self, unidad):
++        if not isinstance(unidad, str) or unidad not in self.CARACTERISTICAS:
++            raise ValueError(f"especialidad de soldado desconocida: {unidad!r}")
++        datos = self.CARACTERISTICAS[unidad]
++        self.unidad = unidad
++        self.costo = datos["costo"]
++        self.daño = datos["dano"]
++        self.alcance_base = datos["alcance"]
++        self.frecuencia = datos["frecuencia"]
++        self.en_transito = False
++        self.tiempo_llegada = None
+ 
+-class Soldado:
+-    
+-    def __init__(self,unidad):
+-        self.unidad=unidad
+-        self.costo=self.determinar_costo()
+-        self.daño=self.determinar_daño()
+-        self.alcance_base=self.determinar_alcance_base()
+-        self.frecuencia=self.determinar_frecuencia()
+-        self.en_transito = False 
+-        self.tiempo_llegada = None  # logical time when the soldier entered its tower
+-        
+     def determinar_costo(self):
+-        if self.unidad=="infanteria":
+-            return 100
+-        elif self.unidad=="francotirador":
+-            return 300
+-        else:
+-            return 500
+-        
++        return self.CARACTERISTICAS[self.unidad]["costo"]
++
+     def determinar_daño(self):
+-        if self.unidad=="infanteria":
+-            return 10
+-        elif self.unidad=="francotirador":
+-            return 50
+-        else:
+-            return 100
++        return self.CARACTERISTICAS[self.unidad]["dano"]
++
+     def determinar_alcance_base(self):
+-        if self.unidad=="infanteria":
+-            return 5
+-        elif self.unidad=="francotirador":
+-            return 20
+-        else:
+-            return 15
+-        
++        return self.CARACTERISTICAS[self.unidad]["alcance"]
++
+     def determinar_frecuencia(self):
+-        if self.unidad=="infanteria":
+-            return 1
+-        elif self.unidad=="francotirador":
+-            return 0.5
+-        else:
+-            return 0.2
++        return self.CARACTERISTICAS[self.unidad]["frecuencia"]
+ 
+     def puede_atacar(self, tiempo_actual=None):
+-        # A soldier in transit never attacks. After arriving at a tower it can attack
+-        # only in a combat update strictly later than its arrival instant.
++        # A soldier in transit never attacks. It may attack only in an update strictly
++        # later than its arrival timestamp.
+         if self.en_transito:
+             return False
+         if self.tiempo_llegada is None or tiempo_actual is None:
+             return True
+         return tiempo_actual > self.tiempo_llegada
+-        
+diff --git a/src/modelos/ge/torre.py b/src/modelos/ge/torre.py
+index 1139758..36db885 100644
+--- a/src/modelos/ge/torre.py
++++ b/src/modelos/ge/torre.py
+@@ -1,38 +1,73 @@
++import math
++
+ from .soldado import Soldado
+ 
++
+ class Torre:
++    CAPACIDAD_MAXIMA = 3  # Occupants plus confirmed reservations.
+ 
+-    CAPACIDAD_MAXIMA = 3  # soldiers per tower (occupants + confirmed reservations)
+-    
+-    def __init__(self,altura,beta):
+-        self.altura=altura
+-        self.soldados=[]
+-        self.beta=beta
+-        self.reservas=0
+-        
+-    def alcance_efectivo(self, soldado:Soldado):
++    def __init__(self, altura, beta):
++        for nombre, valor in (("altura", altura), ("beta", beta)):
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++                or valor < 0
++            ):
++                raise ValueError(f"{nombre} debe ser finito y no negativo")
++        self.altura = altura
++        self.soldados = []
++        self.beta = beta
++        self.reservas = 0
++        # Track reservation ownership, not just a counter, so an unrelated soldier
++        # cannot consume a slot reserved for another movement/flight.
++        self._soldados_reservados = set()
++
++    def alcance_efectivo(self, soldado: Soldado):
+         return soldado.alcance_base * (1 + self.beta * self.altura)
+-    
++
+     def cupos_libres(self):
+-        # Free slots once occupants and confirmed reservations are counted
+         return self.CAPACIDAD_MAXIMA - len(self.soldados) - self.reservas
+ 
+     def reservar(self, soldados_a_llegar: list[Soldado]):
+-        suma = len(self.soldados) + self.reservas + len(soldados_a_llegar)
+-        if suma <= self.CAPACIDAD_MAXIMA:
+-         self.reservas += len(soldados_a_llegar)
+-         return True
+-        else:
+-         return False
+-        
+-    def agregar_soldado(self,soldado:Soldado,tiempo_llegada=None): ##llamar primero resevar
+-        if self.reservas > 0:
+-            self.reservas-=1
++        if not isinstance(soldados_a_llegar, (list, tuple)) or not soldados_a_llegar:
++            return False
++        if any(not isinstance(soldado, Soldado) for soldado in soldados_a_llegar):
++            return False
++        if len(set(soldados_a_llegar)) != len(soldados_a_llegar):
++            return False
++        if any(
++            soldado in self.soldados or soldado in self._soldados_reservados
++            for soldado in soldados_a_llegar
++        ):
++            return False
++        if len(self.soldados) + self.reservas + len(soldados_a_llegar) > self.CAPACIDAD_MAXIMA:
++            return False
++
++        self._soldados_reservados.update(soldados_a_llegar)
++        self.reservas = len(self._soldados_reservados)
++        return True
++
++    def agregar_soldado(self, soldado: Soldado, tiempo_llegada=None):
++        """Add a soldier only if this exact soldier owns a confirmed reservation."""
++        if not isinstance(soldado, Soldado):
++            raise TypeError("solo se pueden agregar instancias de Soldado")
++        if soldado in self.soldados:
++            raise ValueError("el soldado ya ocupa esta torre")
++        if soldado not in self._soldados_reservados:
++            raise ValueError("el soldado no tiene una reserva confirmada en esta torre")
++        if len(self.soldados) >= self.CAPACIDAD_MAXIMA:
++            raise ValueError("la torre alcanzo su capacidad maxima")
++
++        self._soldados_reservados.remove(soldado)
++        self.reservas = len(self._soldados_reservados)
+         soldado.en_transito = False
+         soldado.tiempo_llegada = tiempo_llegada
+         self.soldados.append(soldado)
+ 
+-    def retirar_soldado(self,soldado:Soldado):
++    def retirar_soldado(self, soldado: Soldado):
+         if soldado in self.soldados:
+             self.soldados.remove(soldado)
+             soldado.tiempo_llegada = None
++            return True
++        return False
+diff --git a/src/modelos/ge/verticeGE.py b/src/modelos/ge/verticeGE.py
+index 7e82354..45ab7a7 100644
+--- a/src/modelos/ge/verticeGE.py
++++ b/src/modelos/ge/verticeGE.py
+@@ -1,7 +1,6 @@
+ import math
+ from modelos.vertice import Vertice
+ 
+-# Valid position types for GE (section 3 of the statement)
+ TIPO_BASE = "base"
+ TIPO_CANDIDATO = "candidato a torre"
+ TIPO_TRANSITO = "transito"
+@@ -10,7 +9,6 @@ TIPOS_POSICION = (TIPO_BASE, TIPO_CANDIDATO, TIPO_TRANSITO, TIPO_HELIPUERTO)
+ 
+ 
+ def normalizar_tipo_posicion(tipo_posicion):
+-    # Accepts "Tránsito", " BASE ", etc. and returns the canonical value
+     if not isinstance(tipo_posicion, str):
+         raise ValueError("el tipo de posicion debe ser un texto")
+     tipo = tipo_posicion.strip().lower().replace("á", "a")
+@@ -20,34 +18,43 @@ def normalizar_tipo_posicion(tipo_posicion):
+ 
+ 
+ class VerticeGE(Vertice):
+-    def __init__(self, id, coordenadas, tipo_posicion, radio_vigilancia=0.0,altura=0.0):
+-        super().__init__(id, coordenadas)
++    def __init__(self, id, coordenadas, tipo_posicion, radio_vigilancia=0.0, altura=0.0):
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de vertice debe ser texto o entero no vacio")
++        if not isinstance(coordenadas, (tuple, list)) or len(coordenadas) != 2:
++            raise ValueError("las coordenadas de GE deben contener exactamente x e y")
+         for valor in coordenadas:
+-            if not math.isfinite(valor) or valor <= 0:
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++                or valor <= 0
++            ):
+                 raise ValueError("las coordenadas de GE deben ser finitas y positivas")
+-        if radio_vigilancia < 0:
+-            raise ValueError("el radio de vigilancia no puede ser negativo")
+-        if altura < 0:
+-            raise ValueError("la altura no puede ser negativa")
++        for nombre, valor in (("radio_vigilancia", radio_vigilancia), ("altura", altura)):
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++                or valor < 0
++            ):
++                raise ValueError(f"{nombre} debe ser finito y no negativo")
++
++        super().__init__(id, tuple(coordenadas))
+         self.tipo_posicion = normalizar_tipo_posicion(tipo_posicion)
+         self.radio_vigilancia = radio_vigilancia
+         self.altura = altura
+-        self.torre=None
+-        self.soldados_presentes=[]
+-
+-        
+-        
+-    def _calcular_distancia(self,punto:tuple[float,float]):
+-      factorx=punto[0]-self.coordenadas[0]
+-      factory=punto[1]-self.coordenadas[1]
+-      distancia=(factorx**2 + factory**2)**0.5
+-      return distancia
+-
+-    def alcanza_punto(self,punto:tuple[float,float]):
+-        # Horizontal distance from the position to the point must not exceed RV
+-        return self._calcular_distancia(punto)<=self.radio_vigilancia
+-  
+-    def alcanza_corredor(self,arista):
+-        # Any corridor object that offers _calcular_punto_medio() works (no import of GM needed)
+-        punto_medio=arista._calcular_punto_medio()
++        self.torre = None
++        self.soldados_presentes = []
++
++    def _calcular_distancia(self, punto: tuple[float, float]):
++        factorx = punto[0] - self.coordenadas[0]
++        factory = punto[1] - self.coordenadas[1]
++        return (factorx**2 + factory**2) ** 0.5
++
++    def alcanza_punto(self, punto: tuple[float, float]):
++        return self._calcular_distancia(punto) <= self.radio_vigilancia
++
++    def alcanza_corredor(self, arista):
++        punto_medio = arista._calcular_punto_medio()
+         return self.alcanza_punto(punto_medio)
+diff --git a/src/modelos/gm/aristaGM.py b/src/modelos/gm/aristaGM.py
+index d31ba61..2d7eba6 100644
+--- a/src/modelos/gm/aristaGM.py
++++ b/src/modelos/gm/aristaGM.py
+@@ -1,29 +1,45 @@
++import math
++
+ from modelos.arista import Arista
++from modelos.vertice import Vertice
+ 
+ 
+ class AristaGM(Arista):
+-    def __init__(self, id, vertice_inicio, vertice_fin, habilitado, longitud: float, velocidad: float,vigilado=False):
++    def __init__(self, id, vertice_inicio, vertice_fin, habilitado, longitud: float, velocidad: float, vigilado=False):
++        if not isinstance(vertice_inicio, Vertice) or not isinstance(vertice_fin, Vertice):
++            raise TypeError("los extremos de AristaGM deben ser vertices")
++        if vertice_inicio is vertice_fin or vertice_inicio.id == vertice_fin.id:
++            raise ValueError("AristaGM no puede conectar un vertice consigo mismo")
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de arista debe ser texto o entero no vacio")
++        if not isinstance(habilitado, bool):
++            raise ValueError("habilitado debe ser booleano")
++        for nombre, valor in (("longitud", longitud), ("velocidad", velocidad)):
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++                or valor <= 0
++            ):
++                raise ValueError(f"{nombre} debe ser finito y positivo")
++        if not isinstance(vigilado, bool):
++            raise ValueError("vigilado debe ser booleano")
++
+         super().__init__(vertice_inicio, vertice_fin, habilitado)
+-        self.id=id
+-        if longitud <=0:
+-            raise ValueError("la longitud es una cantidad invalida")
++        self.id = id
+         self.longitud = longitud
+-        if velocidad<=0:
+-            raise ValueError("la velocidad es una cantidad invalida")
+         self.velocidad = velocidad
+         self.tiempo_recorrido = self._calcular_tiempo(self.longitud, self.velocidad)
+-        self.peso_dinamico=self.tiempo_recorrido
+-        self.vigilado=vigilado
+-    
++        self.peso_dinamico = self.tiempo_recorrido
++        self.vigilado = vigilado
++
+     def _calcular_tiempo(self, longitud, velocidad):
+         return longitud / velocidad
+ 
+-
+     def _calcular_punto_medio(self):
+-        xmedio=(self.vertice_inicio.coordenadas[0]+self.vertice_fin.coordenadas[0])/2
+-        ymedio=(self.vertice_inicio.coordenadas[1]+self.vertice_fin.coordenadas[1])/2
+-        return(xmedio,ymedio)
++        xmedio = (self.vertice_inicio.coordenadas[0] + self.vertice_fin.coordenadas[0]) / 2
++        ymedio = (self.vertice_inicio.coordenadas[1] + self.vertice_fin.coordenadas[1]) / 2
++        return (xmedio, ymedio)
+ 
+     def puntos_muestreo(self):
+-        return (self.vertice_inicio.coordenadas,self._calcular_punto_medio(),self.vertice_fin.coordenadas)
+-        
+\ No newline at end of file
++        return (self.vertice_inicio.coordenadas, self._calcular_punto_medio(), self.vertice_fin.coordenadas)
+diff --git a/src/modelos/gm/convoyGM.py b/src/modelos/gm/convoyGM.py
+index 6e3a763..8f32944 100644
+--- a/src/modelos/gm/convoyGM.py
++++ b/src/modelos/gm/convoyGM.py
+@@ -97,17 +97,29 @@ class Convoy:
+ 
+         return self.llego_a_salida()
+ 
+-    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0, tiempo_actual: float = None, presupuesto=None) -> dict:
+-        """Applies attacks from active towers in range to alive convoy units over `dt` seconds.
+-        A soldier that just arrived at a tower attacks only in a later combat update.
+-        Si se pasa `presupuesto`, ingresa automaticamente las recompensas de unidades eliminadas."""
++    def aplicar_ataques_torres(
++        self,
++        torres_activas: list,
++        dt: float = 1.0,
++        tiempo_actual: float = None,
++        presupuesto=None,
++        tiempo_inicio: float = None,
++        posicion=None,
++    ) -> dict:
++        """Apply damage for an interval at a representative convoy position.
++
++        `posicion` is supplied by Simulacion as the midpoint of a short logical interval.
++        `tiempo_inicio` prevents a soldier who arrived during this interval from receiving
++        damage retroactively; it may attack from the following combat update.
++        Existing direct callers can omit both optional arguments.
++        """
+         resultado = {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
+         if dt <= 0:
+             return resultado
+         if tiempo_actual is None:
+             tiempo_actual = self.tiempo_transcurrido
+ 
+-        pos = self.posicion_actual()
++        pos = posicion if posicion is not None else self.posicion_actual()
+         if pos is None:
+             return resultado
+ 
+@@ -119,6 +131,16 @@ class Convoy:
+             for soldado in torre.soldados:
+                 if not soldado.puede_atacar(tiempo_actual):
+                     continue
++                # Arrival during the current interval is not retroactively attack-capable.
++                # Equality with tiempo_inicio is allowed: that soldier arrived at the
++                # preceding update boundary and this is the next combat update.
++                llegada = getattr(soldado, "tiempo_llegada", None)
++                if (
++                    tiempo_inicio is not None
++                    and llegada is not None
++                    and llegada > tiempo_inicio + 1e-10
++                ):
++                    continue
+                 vivas = self.unidades_vivas()
+                 if not vivas:
+                     break
+diff --git a/src/modelos/gm/unidadGM.py b/src/modelos/gm/unidadGM.py
+index 745b766..e0440a4 100644
+--- a/src/modelos/gm/unidadGM.py
++++ b/src/modelos/gm/unidadGM.py
+@@ -1,5 +1,15 @@
+ class UnidadEnemiga:
++    CARACTERISTICAS = {
++        "tanque": {"resistencia": 200, "recompensa": 150},
++        "camion": {"resistencia": 100, "recompensa": 100},
++        "soldado_robot": {"resistencia": 50, "recompensa": 50},
++    }
++
+     def __init__(self, id, tipo):
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de unidad enemiga debe ser texto o entero no vacio")
++        if not isinstance(tipo, str) or tipo not in self.CARACTERISTICAS:
++            raise ValueError(f"tipo de unidad enemiga desconocido: {tipo!r}")
+         self.id = id
+         self.tipo = tipo
+         self.resistencia_max = self._determinar_hp()
+@@ -8,20 +18,10 @@ class UnidadEnemiga:
+         self.viva = True
+ 
+     def _determinar_hp(self):
+-        if self.tipo == "tanque":
+-            return 200
+-        elif self.tipo == "camion":
+-            return 100
+-        else:
+-            return 50
++        return self.CARACTERISTICAS[self.tipo]["resistencia"]
+ 
+     def _determinar_recompensa(self):
+-        if self.tipo == "tanque":
+-            return 150
+-        elif self.tipo == "camion":
+-            return 100
+-        else:
+-            return 50
++        return self.CARACTERISTICAS[self.tipo]["recompensa"]
+ 
+     def recibir_dano(self, cantidad):
+         if not self.viva:
+diff --git a/src/modelos/gm/verticeGM.py b/src/modelos/gm/verticeGM.py
+index ea2353c..2875ef1 100644
+--- a/src/modelos/gm/verticeGM.py
++++ b/src/modelos/gm/verticeGM.py
+@@ -1,8 +1,23 @@
++import math
++
+ from modelos.vertice import Vertice
+ 
+ 
+ class VerticeGM(Vertice):
+     def __init__(self, id, coordenadas, es_entrada: bool, es_salida: bool):
+-        super().__init__(id, coordenadas)
++        if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
++            raise ValueError("id de vertice debe ser texto o entero no vacio")
++        if not isinstance(coordenadas, (tuple, list)) or len(coordenadas) != 2:
++            raise ValueError("las coordenadas de GM deben contener exactamente x e y")
++        for valor in coordenadas:
++            if (
++                not isinstance(valor, (int, float))
++                or isinstance(valor, bool)
++                or not math.isfinite(valor)
++            ):
++                raise ValueError("las coordenadas de GM deben ser finitas")
++        if not isinstance(es_entrada, bool) or not isinstance(es_salida, bool):
++            raise ValueError("es_entrada y es_salida deben ser booleanos")
++        super().__init__(id, tuple(coordenadas))
+         self.es_entrada = es_entrada
+         self.es_salida = es_salida
+diff --git a/src/modelos/grafo.py b/src/modelos/grafo.py
+index 4f42a3d..2e295d6 100644
+--- a/src/modelos/grafo.py
++++ b/src/modelos/grafo.py
+@@ -12,32 +12,83 @@ class Grafo:
+         self.indices = {}
+         self.indices_aristas = {}
+ 
++    @staticmethod
++    def _validar_identificador(identificador, etiqueta="identificador"):
++        if not isinstance(identificador, (str, int)) or isinstance(identificador, bool):
++            raise ValueError(f"{etiqueta} debe ser texto o entero")
++        if isinstance(identificador, str) and not identificador.strip():
++            raise ValueError(f"{etiqueta} no puede estar vacio")
++
++    def _validar_vertice_para_registro(self, vertice: Vertice):
++        """Subclass hook for validating a vertex before any graph mutation."""
++        return None
++
+     def agregarVertice(self, vertice: Vertice):
+-        if vertice.id not in self.indices:
+-            self.vertices.append(vertice)
+-            self.indices[vertice.id] = len(self.vertices) - 1
+-            self.lista_adyacencia[vertice] = []
+-            for fila in self.matriz_adyacencia:
+-                fila.append(0)
+-            self.matriz_adyacencia.append([0] * len(self.vertices))
++        """Register a vertex, rejecting a different object with an existing ID.
++
++        Adding the exact same object twice is idempotent and returns False.
++        """
++        if not isinstance(vertice, Vertice):
++            raise TypeError("el vertice debe ser una instancia de Vertice")
++        self._validar_identificador(vertice.id, "id de vertice")
++
++        if vertice.id in self.indices:
++            existente = self.vertices[self.indices[vertice.id]]
++            if existente is vertice:
++                return False
++            raise ValueError(f"id de vertice duplicado: {vertice.id}")
++
++        self._validar_vertice_para_registro(vertice)
++        # No mutation occurs before all validations above have passed.
++        self.vertices.append(vertice)
++        self.indices[vertice.id] = len(self.vertices) - 1
++        self.lista_adyacencia[vertice] = []
++        for fila in self.matriz_adyacencia:
++            fila.append(0)
++        self.matriz_adyacencia.append([0] * len(self.vertices))
++        return True
+ 
+     def agregarArista(self, arista: Arista):
++        """Add an edge atomically after validating its ID and endpoint identities."""
++        if not isinstance(arista, Arista):
++            raise TypeError("la arista debe ser una instancia de Arista")
++
+         u = arista.vertice_inicio
+         v = arista.vertice_fin
+-
+-        if hasattr(arista, "id"):
++        if not isinstance(u, Vertice) or not isinstance(v, Vertice):
++            raise TypeError("los extremos de la arista deben ser vertices")
++        self._validar_identificador(u.id, "id del vertice inicial")
++        self._validar_identificador(v.id, "id del vertice final")
++        if u.id == v.id:
++            raise ValueError("una arista no puede conectar un vertice consigo mismo")
++
++        tiene_id = hasattr(arista, "id")
++        if tiene_id:
++            self._validar_identificador(arista.id, "id de arista")
+             if arista.id in self.indices_aristas:
+                 raise ValueError("id de arista duplicado")
+-            self.indices_aristas[arista.id] = arista
++
++        # Validate both endpoints before registering either one. This prevents partial
++        # insertion when the second endpoint collides with a different registered object.
++        for vertice in (u, v):
++            if vertice.id in self.indices:
++                registrado = self.vertices[self.indices[vertice.id]]
++                if registrado is not vertice:
++                    raise ValueError(
++                        f"el vertice {vertice.id} ya esta registrado con otro objeto"
++                    )
++            else:
++                self._validar_vertice_para_registro(vertice)
+ 
+         if u.id not in self.indices:
+             self.agregarVertice(u)
+-        if v.id not in self.indices: 
++        if v.id not in self.indices:
+             self.agregarVertice(v)
+ 
+         i1 = self.indices[u.id]
+         i2 = self.indices[v.id]
+ 
++        # All potentially failing validation is complete; update graph structures together.
+         self.aristas.append(arista)
+         self.lista_adyacencia[u].append((v, arista))
+         self.matriz_adyacencia[i1][i2] = arista
+@@ -46,6 +97,10 @@ class Grafo:
+             self.lista_adyacencia[v].append((u, arista))
+             self.matriz_adyacencia[i2][i1] = arista
+ 
++        if tiene_id:
++            self.indices_aristas[arista.id] = arista
++        return True
++
+     def recorridoAnchura(self, valor_inicial):
+         if valor_inicial not in self.indices:
+             print("El vertice no existe")
+diff --git a/src/modelos/presupuesto.py b/src/modelos/presupuesto.py
+index 1a5e317..08cb859 100644
+--- a/src/modelos/presupuesto.py
++++ b/src/modelos/presupuesto.py
+@@ -1,3 +1,5 @@
++import math
++
+ from .ge.soldado import Soldado
+ 
+ 
+@@ -9,23 +11,38 @@ COSTOS_SOLDADO = {
+ 
+ 
+ def costo_soldado(tipo_unidad: str) -> int:
+-    """Returns the cost of a soldier by unit type without instantiating it."""
+-    return COSTOS_SOLDADO.get(tipo_unidad, 500)
++    """Return the configured soldier cost; reject unknown specialities."""
++    try:
++        return COSTOS_SOLDADO[tipo_unidad]
++    except (KeyError, TypeError):
++        raise ValueError(f"especialidad de soldado desconocida: {tipo_unidad!r}") from None
+ 
+ 
+ class Presupuesto:
+     def __init__(self, monto_inicial: float = 0):
+-        if monto_inicial < 0:
+-            raise ValueError("El presupuesto inicial no puede ser negativo")
++        if (
++            not isinstance(monto_inicial, (int, float))
++            or isinstance(monto_inicial, bool)
++            or not math.isfinite(monto_inicial)
++            or monto_inicial < 0
++        ):
++            raise ValueError("El presupuesto inicial debe ser finito y no negativo")
+         self.disponible = monto_inicial
+         self.reservado = 0
+         self.gastado = 0
+         self.total_ingresado = monto_inicial
+ 
++    @staticmethod
++    def _monto_valido(monto):
++        return (
++            isinstance(monto, (int, float))
++            and not isinstance(monto, bool)
++            and math.isfinite(monto)
++            and monto >= 0
++        )
++
+     def puede_gastar(self, monto: float) -> bool:
+-        if monto < 0:
+-            return False
+-        return self.disponible >= monto
++        return self._monto_valido(monto) and self.disponible >= monto
+ 
+     def reservar(self, monto: float) -> bool:
+         if not self.puede_gastar(monto):
+@@ -35,7 +52,7 @@ class Presupuesto:
+         return True
+ 
+     def confirmar(self, monto: float) -> None:
+-        if monto < 0 or monto > self.reservado + 1e-9:
++        if not self._monto_valido(monto) or monto > self.reservado + 1e-9:
+             raise ValueError("Monto inválido para confirmar")
+         monto_real = min(monto, self.reservado)
+         self.reservado -= monto_real
+@@ -44,7 +61,7 @@ class Presupuesto:
+         self.gastado += monto_real
+ 
+     def liberar(self, monto: float) -> None:
+-        if monto < 0 or monto > self.reservado + 1e-9:
++        if not self._monto_valido(monto) or monto > self.reservado + 1e-9:
+             raise ValueError("Monto inválido para liberar")
+         monto_real = min(monto, self.reservado)
+         self.reservado -= monto_real
+@@ -53,13 +70,12 @@ class Presupuesto:
+         self.disponible += monto_real
+ 
+     def ingresar(self, monto: float) -> None:
+-        if monto < 0:
+-            raise ValueError("El monto a ingresar no puede ser negativo")
++        if not self._monto_valido(monto):
++            raise ValueError("El monto a ingresar debe ser finito y no negativo")
+         self.disponible += monto
+         self.total_ingresado += monto
+ 
+     def resumen(self) -> dict:
+-        """Retorna el estado contable del presupuesto para HUD y validaciones."""
+         return {
+             "disponible": self.disponible,
+             "reservado": self.reservado,
+@@ -68,14 +84,16 @@ class Presupuesto:
+         }
+ 
+     def comprar_soldado(self, tipo_unidad: str, base=None, grafo_ge=None, confirmar: bool = False):
+-        """Reserva el costo, crea el Soldado y lo registra en GrafoGE o en base."""
++        # Validate the speciality before reserving any money or creating an entity.
+         costo = costo_soldado(tipo_unidad)
+         if not self.reservar(costo):
+             return None
+ 
+         soldado = Soldado(tipo_unidad)
+         if grafo_ge is not None and hasattr(grafo_ge, "registrar_soldado"):
+-            grafo_ge.registrar_soldado(soldado)
++            if not grafo_ge.registrar_soldado(soldado):
++                self.liberar(costo)
++                return None
+         elif base is not None and hasattr(base, "soldados_presentes"):
+             if soldado not in base.soldados_presentes:
+                 base.soldados_presentes.append(soldado)
+@@ -86,5 +104,4 @@ class Presupuesto:
+ 
+ 
+ def comprar_soldado(presupuesto: Presupuesto, tipo_unidad: str, base=None, grafo_ge=None, confirmar: bool = False):
+-    """Functional wrapper to buy a soldier using a Presupuesto instance."""
+-    return presupuesto.comprar_soldado(tipo_unidad, base=base, grafo_ge=grafo_ge, confirmar=confirmar)
+\ No newline at end of file
++    return presupuesto.comprar_soldado(tipo_unidad, base=base, grafo_ge=grafo_ge, confirmar=confirmar)
+diff --git a/src/modelos/simulacion.py b/src/modelos/simulacion.py
+index f04b0b6..9eeeda3 100644
+--- a/src/modelos/simulacion.py
++++ b/src/modelos/simulacion.py
+@@ -1,10 +1,15 @@
+ import json
++import math
+ from validador_escenario import validar_escenario
+ 
+ 
+ class Simulacion:
+     """Core simulation coordinator linking GE, GM, convoy, budget, and event history."""
+ 
++    # Fixed logical quantum: external frame/update sizes cannot change simulation results.
++    PASO_LOGICO_MAXIMO = 0.01
++    EPSILON_TIEMPO = 1e-10
++
+     def __init__(self, grafo_ge, grafo_gm, convoy, alpha=0.0, presupuesto=None):
+         self.tiempo = 0.0
+         self.tiempo_max = 300.0
+@@ -17,6 +22,8 @@ class Simulacion:
+         # Unified chronological log of (logical_time, message) for UI explanation
+         self.historial_eventos: list[tuple[float, str]] = []
+         self._indice_eventos_ge = 0
++        self._acumulador_dt = 0.0
++        self._ultima_arista_convoy_registrada = None
+         self._sincronizar_eventos_ge()
+ 
+     def _agregar_log(self, mensaje: str, tiempo: float | None = None):
+@@ -70,88 +77,273 @@ class Simulacion:
+         return False, f"Vuelo rechazado para {helicoptero.id} (ubicacion, usos, presupuesto o tropas)"
+ 
+     def avanzar(self, dt):
+-        """Advances all simulation subsystems by logical delta dt."""
++        """Advance the simulation using fixed logical steps and exact subsystem events.
++
++        `dt` is accumulated, then consumed in steps no larger than PASO_LOGICO_MAXIMO.
++        Steps are additionally split at convoy-edge, soldier-leg, flight, bridge-repair,
++        and simulation-deadline events. This makes the result independent of the caller's
++        frame/update frequency while preserving chronological event ordering.
++        """
+         if self.estado != "en_curso":
+             return []
+-        if dt <= 0:
++        if not isinstance(dt, (int, float)) or isinstance(dt, bool) or not math.isfinite(dt) or dt <= 0:
+             return []
+ 
+-        self.tiempo = self.tiempo + dt
++        epsilon = self.EPSILON_TIEMPO
++        tiempo_pendiente_hasta_limite = max(
++            0.0, self.tiempo_max - self.tiempo - self._acumulador_dt
++        )
++        self._acumulador_dt += min(float(dt), tiempo_pendiente_hasta_limite)
++
+         eventos = []
++        while self.estado == "en_curso":
++            restante_limite = self.tiempo_max - self.tiempo
++            if restante_limite <= epsilon:
++                self.tiempo = self.tiempo_max
++                self.estado = "victoria_resistencia"
++                eventos.append("victoria por resistencia")
++                self._agregar_log("VICTORIA: defensa exitosa hasta el limite de tiempo", self.tiempo)
++                self._acumulador_dt = 0.0
++                break
++
++            # Decide the next convoy corridor at the current intersection, before choosing
++            # the step size. It is a zero-time decision and is logged at the current time.
++            self._preparar_decision_convoy()
++            if self.convoy.llego_a_salida() and self.convoy.unidades_vivas():
++                self.estado = "derrota"
++                eventos.append("derrota: el convoy llego a la salida")
++                self._agregar_log("DERROTA: el convoy alcanzo la salida del laberinto", self.tiempo)
++                self._acumulador_dt = 0.0
++                break
++            paso_objetivo = self._calcular_paso_logico(restante_limite)
++            if self._acumulador_dt + epsilon < paso_objetivo:
++                break
++
++            paso = min(paso_objetivo, self._acumulador_dt, restante_limite)
++            if paso <= epsilon:
++                break
++            self._acumulador_dt = round(max(0.0, self._acumulador_dt - paso), 12)
++            eventos.extend(self._avanzar_paso(paso))
++
++            if self.estado != "en_curso":
++                self._acumulador_dt = 0.0
++                break
++
++        return eventos
++
++    def _preparar_decision_convoy(self):
++        convoy = self.convoy
++        # Floating-point subtraction can leave a corridor with a residual such as
++        # 2e-13 seconds. Complete that zero-time boundary instead of waiting for more dt.
++        if (
++            convoy.arista_actual is not None
++            and convoy.tiempo_restante_arista <= self.EPSILON_TIEMPO
++        ):
++            convoy.tiempo_restante_arista = 0.0
++            convoy.completar_tramo()
++            self._ultima_arista_convoy_registrada = None
++
++        if (
++            convoy.arista_actual is None
++            and convoy.vertice_actual is not None
++            and convoy.vertice_actual != self.grafo_gm.vertice_salida
++            and convoy.unidades_vivas()
++        ):
++            convoy.tomar_decision_interseccion(self.grafo_ge.torres, self.alpha)
++
++    def _calcular_paso_logico(self, restante_limite: float) -> float:
++        """Return the next fixed/event boundary, without advancing any clock."""
++        epsilon = self.EPSILON_TIEMPO
++        candidatos = [self.PASO_LOGICO_MAXIMO, restante_limite]
++
++        # End an interval exactly when an active bridge repair completes.
++        for puente in self.grafo_ge.puentes_en_reconstruccion:
++            restante = getattr(puente, "tiempo_restante_reconstruccion", None)
++            if isinstance(restante, (int, float)) and restante > epsilon:
++                candidatos.append(restante)
++
++        # End an interval at the next ground-movement leg boundary. This is particularly
++        # important when a soldier arrives at a tower: it may attack only on a later update.
++        restante_desplazamiento = self.grafo_ge.tiempo_hasta_siguiente_evento_desplazamiento()
++        if restante_desplazamiento is not None and restante_desplazamiento > epsilon:
++            candidatos.append(restante_desplazamiento)
++
++        # Flight arrivals use the same logical timeline and are event boundaries too.
++        for helicoptero in self.grafo_ge.helicopteros:
++            if helicoptero.en_vuelo:
++                restante = helicoptero.tiempo_restante_tramo
++                if isinstance(restante, (int, float)) and restante > epsilon:
++                    candidatos.append(restante)
++
++        # A convoy is sampled at most once per short corridor segment. Splitting also at
++        # corridor completion ensures the midpoint used for combat belongs to one edge.
++        restante_convoy = getattr(self.convoy, "tiempo_restante_arista", 0.0)
++        if getattr(self.convoy, "arista_actual", None) is not None and restante_convoy > epsilon:
++            candidatos.append(restante_convoy)
++            cambio_alcance = self._tiempo_hasta_cambio_alcance_convoy()
++            if cambio_alcance is not None and cambio_alcance > epsilon:
++                candidatos.append(cambio_alcance)
++
++        return min(candidatos)
++
++    def _tiempo_hasta_cambio_alcance_convoy(self):
++        """Find the next exact crossing of a tower/soldier range boundary.
++
++        The convoy moves linearly along one GM corridor. Intersections with each active
++        soldier's circular effective range are solved as a quadratic, so combat intervals
++        are split at entry/exit times instead of charging an entire long interval from its
++        final position.
++        """
++        convoy = self.convoy
++        arista = convoy.arista_actual
++        if arista is None or len(getattr(convoy, "ruta_actual", [])) < 2:
++            return None
++
++        tiempo_total = arista.tiempo_recorrido
++        if tiempo_total <= self.EPSILON_TIEMPO:
++            return None
++        progreso = 1.0 - (convoy.tiempo_restante_arista / tiempo_total)
++        progreso = min(1.0, max(0.0, progreso))
++
++        origen = convoy.vertice_anterior or arista.vertice_inicio
++        destino = convoy.ruta_actual[1]
++        x0, y0 = origen.coordenadas
++        dx = destino.coordenadas[0] - x0
++        dy = destino.coordenadas[1] - y0
++        a = dx * dx + dy * dy
++        if a <= self.EPSILON_TIEMPO:
++            return None
++
++        siguientes = []
++        for vertice_torre in self.grafo_ge.torres:
++            torre = getattr(vertice_torre, "torre", None)
++            if torre is None:
++                continue
++            cx, cy = vertice_torre.coordenadas
++            ax = x0 - cx
++            ay = y0 - cy
++            b = 2.0 * (ax * dx + ay * dy)
++            for soldado in torre.soldados:
++                radio = torre.alcance_efectivo(soldado)
++                c = ax * ax + ay * ay - radio * radio
++                discriminante = b * b - 4.0 * a * c
++                if discriminante < -1e-10:
++                    continue
++                raiz = math.sqrt(max(0.0, discriminante))
++                for fraccion in ((-b - raiz) / (2.0 * a), (-b + raiz) / (2.0 * a)):
++                    if progreso + 1e-9 < fraccion <= 1.0 + 1e-9:
++                        delta = (fraccion - progreso) * tiempo_total
++                        if delta > self.EPSILON_TIEMPO:
++                            siguientes.append(delta)
++        return min(siguientes) if siguientes else None
++
++    def _avanzar_paso(self, dt: float) -> list:
++        """Advance every subsystem over one chronological interval."""
++        eventos = []
++        tiempo_inicio = self.tiempo
++        tiempo_fin = round(min(self.tiempo_max, tiempo_inicio + dt), 12)
++        dt_real = round(tiempo_fin - tiempo_inicio, 12)
++        if dt_real <= self.EPSILON_TIEMPO:
++            return eventos
++
++        arista_convoy = getattr(self.convoy, "arista_actual", None)
++        if arista_convoy is not None and arista_convoy is not self._ultima_arista_convoy_registrada:
++            peligro = getattr(arista_convoy, "peligro", 0.0)
++            tiempo_base = getattr(arista_convoy, "tiempo_base", arista_convoy.tiempo_recorrido)
++            peso = getattr(arista_convoy, "peso_dinamico", tiempo_base + self.alpha * peligro)
++            mensaje = (
++                f"Convoy entro a {arista_convoy.id} "
++                f"({arista_convoy.vertice_inicio.id}-{arista_convoy.vertice_fin.id}) "
++                f"[W={peso:.1f}, P={peligro:.1f}]"
++            )
++            self._agregar_log(mensaje, tiempo_inicio)
++            eventos.append(mensaje)
++            self._ultima_arista_convoy_registrada = arista_convoy
++        elif arista_convoy is None:
++            self._ultima_arista_convoy_registrada = None
+ 
+-        arista_convoy_previa = getattr(self.convoy, "arista_actual", None)
+         vivas_antes = len(self.convoy.unidades_vivas())
+ 
+-        eventos_puentes = self.grafo_ge.actualizar_puentes(dt)
+-        for arista in eventos_puentes:
+-            msg = "puente reconstruido: " + str(arista.id)
+-            eventos.append(msg)
+-            self._agregar_log(f"Puente {arista.id} reconstruido y habilitado")
++        # Only bridges already under reconstruction at the beginning of this interval
++        # consume reconstruction time. A bridge that collapses during this interval starts
++        # its timer at the end of its crossing, not retroactively at the interval's start.
++        puentes_reparandose_al_inicio = tuple(self.grafo_ge.puentes_en_reconstruccion)
+ 
+-        eventos_desp = self.grafo_ge.avanzar_desplazamientos(dt)
+-        for e in eventos_desp:
+-            eventos.append(str(e))
++        # Soldiers move first. The GE clock reaches tiempo_fin before completed repairs are
++        # logged/retried, so reconstruction events receive their actual logical timestamp.
++        eventos_desp = self.grafo_ge.avanzar_desplazamientos(dt_real)
++        eventos.extend(str(e) for e in eventos_desp)
+ 
+-        eventos_vuelos = self.grafo_ge.avanzar_vuelos(dt)
+-        for e in eventos_vuelos:
+-            eventos.append(str(e))
++        eventos_puentes = self.grafo_ge.actualizar_puentes(
++            dt_real, puentes_a_actualizar=puentes_reparandose_al_inicio
++        )
++        for arista in eventos_puentes:
++            eventos.append("puente reconstruido: " + str(arista.id))
++            self._agregar_log(f"Puente {arista.id} reconstruido y habilitado", tiempo_fin)
+ 
++        eventos_vuelos = self.grafo_ge.avanzar_vuelos(dt_real)
++        eventos.extend(str(e) for e in eventos_vuelos)
+         self._sincronizar_eventos_ge()
+ 
++        # Estimate exposure at the midpoint of this short, single-corridor interval. Since
++        # the logical step is capped and split at corridor boundaries, the sampling error is
++        # bounded by half a logical step and cannot depend on the caller's `dt`.
++        posicion_inicio = self.convoy.posicion_actual()
+         torres = self.grafo_ge.torres
+-        self.convoy.avanzar_tiempo(dt, torres, self.alpha)
+-
+-        # Log convoy corridor decision to explain dynamic rerouting
+-        arista_convoy_nueva = getattr(self.convoy, "arista_actual", None)
+-        if arista_convoy_nueva is not None and arista_convoy_nueva is not arista_convoy_previa:
+-            peligro = getattr(arista_convoy_nueva, "peligro", 0.0)
+-            tiempo_base = getattr(arista_convoy_nueva, "tiempo_base", 0.0)
+-            peso = tiempo_base + self.alpha * peligro
+-            self._agregar_log(
+-                f"Convoy entro a {arista_convoy_nueva.id} "
+-                f"({arista_convoy_nueva.vertice_inicio.id}-{arista_convoy_nueva.vertice_fin.id}) "
+-                f"[W={peso:.1f}, P={peligro:.1f}]"
+-            )
+-
+-        resultado_ataques = self.convoy.aplicar_ataques_torres(torres, dt, self.tiempo)
++        self.convoy.avanzar_tiempo(dt_real, torres, self.alpha)
++        posicion_fin = self.convoy.posicion_actual()
++        posicion_muestreo = self._punto_medio(posicion_inicio, posicion_fin)
++
++        resultado_ataques = self.convoy.aplicar_ataques_torres(
++            torres,
++            dt_real,
++            tiempo_actual=tiempo_fin,
++            tiempo_inicio=tiempo_inicio,
++            posicion=posicion_muestreo,
++        )
+         vivas_despues = len(self.convoy.unidades_vivas())
+         if vivas_despues < vivas_antes:
+             bajas = vivas_antes - vivas_despues
+-            self._agregar_log(f"Torres destruyeron {bajas} unidad(es) enemiga(s)")
++            self._agregar_log(f"Torres destruyeron {bajas} unidad(es) enemiga(s)", tiempo_fin)
+ 
+-        recompensa = (
+-            resultado_ataques.get("recompensa_total", 0)
+-            if isinstance(resultado_ataques, dict)
+-            else 0
+-        )
++        recompensa = resultado_ataques.get("recompensa_total", 0)
+         if recompensa > 0 and self.presupuesto is not None:
+             self.presupuesto.ingresar(recompensa)
+-            msg = f"recompensa acreditada: +{recompensa}"
+-            eventos.append(msg)
+-            self._agregar_log(f"Recompensa acreditada: +${recompensa}")
++            eventos.append(f"recompensa acreditada: +{recompensa}")
++            self._agregar_log(f"Recompensa acreditada: +${recompensa}", tiempo_fin)
++
++        self.tiempo = tiempo_fin
+ 
+-        # Tie-breaking order: attacks/elimination -> exit -> time limit
++        # Required temporal tie order: attacks/elimination, then live convoy at exit,
++        # and only then the resistance deadline.
+         if len(self.convoy.unidades_vivas()) == 0:
+             self.estado = "victoria_eliminacion"
+             eventos.append("victoria por eliminacion")
+-            self._agregar_log("VICTORIA: todas las maquinas enemigas fueron eliminadas")
++            self._agregar_log("VICTORIA: todas las maquinas enemigas fueron eliminadas", tiempo_fin)
+             return eventos
+ 
+-        if self.convoy.llego_a_salida() and len(self.convoy.unidades_vivas()) > 0:
++        if self.convoy.llego_a_salida() and self.convoy.unidades_vivas():
+             self.estado = "derrota"
+             eventos.append("derrota: el convoy llego a la salida")
+-            self._agregar_log("DERROTA: el convoy alcanzo la salida del laberinto")
++            self._agregar_log("DERROTA: el convoy alcanzo la salida del laberinto", tiempo_fin)
+             return eventos
+ 
+-        if self.tiempo >= self.tiempo_max:
++        if self.tiempo >= self.tiempo_max - self.EPSILON_TIEMPO:
+             self.tiempo = self.tiempo_max
+             self.estado = "victoria_resistencia"
+             eventos.append("victoria por resistencia")
+-            self._agregar_log("VICTORIA: defensa exitosa hasta el limite de tiempo")
+-            return eventos
++            self._agregar_log("VICTORIA: defensa exitosa hasta el limite de tiempo", self.tiempo)
+ 
+         return eventos
+ 
++    @staticmethod
++    def _punto_medio(inicio, fin):
++        if inicio is None:
++            return fin
++        if fin is None:
++            return inicio
++        return ((inicio[0] + fin[0]) / 2.0, (inicio[1] + fin[1]) / 2.0)
++
+     @staticmethod
+     def cargar_json(ruta):
+         with open(ruta, "r", encoding="utf-8") as archivo:
+diff --git a/src/test/run_all.py b/src/test/run_all.py
+new file mode 100644
+index 0000000..290a80e
+--- /dev/null
++++ b/src/test/run_all.py
+@@ -0,0 +1,35 @@
++"""Run every project test script from the repository root."""
++
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++TEST_DIR = Path(__file__).resolve().parent
++SRC_DIR = TEST_DIR.parent
++ROOT_DIR = SRC_DIR.parent
++ENV = os.environ.copy()
++ENV["PYTHONPATH"] = str(SRC_DIR) + os.pathsep + ENV.get("PYTHONPATH", "")
++
++archivos = sorted(
++    archivo
++    for archivo in TEST_DIR.glob("test_*.py")
++    if archivo.is_file()
++)
++
++fallidos = []
++for archivo in archivos:
++    print(f"\n===== {archivo.name} =====", flush=True)
++    resultado = subprocess.run(
++        [sys.executable, str(archivo)],
++        cwd=ROOT_DIR,
++        env=ENV,
++        check=False,
++    )
++    if resultado.returncode != 0:
++        fallidos.append(archivo.name)
++
++print(f"\nResultado: {len(archivos) - len(fallidos)}/{len(archivos)} scripts correctos")
++if fallidos:
++    print("Fallaron:", ", ".join(fallidos))
++    raise SystemExit(1)
+diff --git a/src/test/test_capacidad_torre.py b/src/test/test_capacidad_torre.py
+new file mode 100644
+index 0000000..f111dfe
+--- /dev/null
++++ b/src/test/test_capacidad_torre.py
+@@ -0,0 +1,20 @@
++"""Tower occupancy + reservations never exceed the three-soldier capacity."""
++
++from modelos.ge.soldado import Soldado
++from modelos.ge.torre import Torre
++
++
++torre = Torre(altura=1.0, beta=0.1)
++soldados = [Soldado("infanteria") for _ in range(4)]
++assert torre.reservar(soldados[:3])
++assert torre.reservas == 3 and torre.cupos_libres() == 0
++assert not torre.reservar([soldados[3]])
++for soldado in soldados[:3]:
++    torre.agregar_soldado(soldado)
++assert len(torre.soldados) == 3 and torre.reservas == 0 and torre.cupos_libres() == 0
++try:
++    torre.agregar_soldado(soldados[3])
++    raise AssertionError("La torre acepto un soldado sin reserva")
++except ValueError:
++    pass
++print("OK: la torre impide sobreocupacion y entradas sin reserva")
+diff --git a/src/test/test_convoy_gm.py b/src/test/test_convoy_gm.py
+index a364b2f..93dd4e7 100644
+--- a/src/test/test_convoy_gm.py
++++ b/src/test/test_convoy_gm.py
+@@ -82,7 +82,7 @@ assert [v.id for v in rutas_con_miedo[0]] == ["E", "B", "S"]
+ print("Test 2 (peligro real + ruta menos castigada con alpha > 0): OK")
+ 
+ # 3. Prueba de avanzar_tiempo(dt) + combate (torres disparan segun alcance)
+-convoy3 = Convoy(g2, [UnidadEnemiga("u1", "moto"), UnidadEnemiga("u2", "camion")])
++convoy3 = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot"), UnidadEnemiga("u2", "camion")])
+ convoy3.recalcular_pesos([v_torre], alpha=0.0)  # ira por E -> A -> S (donde esta T1)
+ 
+ total_dano = 0.0
+@@ -112,7 +112,7 @@ convoy_a1.tomar_decision_interseccion([v_torre], alpha=1.0)
+ assert convoy_a1.arista_actual.id == "seg1"
+ 
+ # 4b. Sin torres (incluso con alpha > 0): peso_dinamico == tiempo_recorrido, sin ataques
+-convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "moto")])
++convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot")])
+ convoy_sin_torres.recalcular_pesos([], alpha=5.0)
+ assert c_vig1.peso_dinamico == c_vig1.tiempo_recorrido
+ res_sin = convoy_sin_torres.aplicar_ataques_torres([], dt=1.0)
+@@ -127,7 +127,7 @@ art_letal = Soldado("artillero")  # daño=100, freq=0.2 -> 20 dps en area
+ v_torre_letal.torre.reservar([art_letal])
+ v_torre_letal.torre.agregar_soldado(art_letal)
+ 
+-convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
++convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
+ convoy_muerto.avanzar_tiempo(1.0, [v_torre_letal], alpha=0.0)  # mitad de vig1 (t=2.0)
+ assert convoy_muerto.vertice_actual is None and convoy_muerto.arista_actual is not None
+ pos_muerte = convoy_muerto.posicion_actual()
+diff --git a/src/test/test_grafo_duplicados.py b/src/test/test_grafo_duplicados.py
+new file mode 100644
+index 0000000..06c8c0a
+--- /dev/null
++++ b/src/test/test_grafo_duplicados.py
+@@ -0,0 +1,41 @@
++"""Invalid graph additions do not leave partially inserted vertices or edges."""
++
++from modelos.arista import Arista
++from modelos.grafo import Grafo
++from modelos.ge.aristaGE import AristaGE
++from modelos.ge.grafoGE import GrafoGE
++from modelos.ge.verticeGE import VerticeGE
++from modelos.vertice import Vertice
++
++
++grafo = Grafo(dirigido=False)
++base = Vertice("B", (1.0, 1.0))
++registrado = Vertice("A", (2.0, 1.0))
++grafo.agregarVertice(base)
++grafo.agregarVertice(registrado)
++duplicado = Vertice("A", (9.0, 9.0))
++nuevo = Vertice("N", (3.0, 1.0))
++antes = (len(grafo.vertices), len(grafo.aristas), len(grafo.matriz_adyacencia), len(grafo.lista_adyacencia))
++try:
++    grafo.agregarArista(Arista(duplicado, nuevo))
++    raise AssertionError("El grafo acepto un objeto distinto con id duplicado")
++except ValueError:
++    pass
++despues = (len(grafo.vertices), len(grafo.aristas), len(grafo.matriz_adyacencia), len(grafo.lista_adyacencia))
++assert despues == antes and nuevo.id not in grafo.indices
++
++# Subclass validation (exactly one GE base) is also performed before either endpoint
++# of the new edge is inserted.
++base_ge = VerticeGE("BASE", (1.0, 2.0), "base")
++ge = GrafoGE(base_ge, cantidad_k=1, personal_disponible=0)
++ge.agregarVertice(base_ge)
++transito_nuevo = VerticeGE("NUEVO", (2.0, 2.0), "transito")
++segunda_base = VerticeGE("BASE2", (3.0, 2.0), "base")
++try:
++    ge.agregarArista(AristaGE(transito_nuevo, segunda_base, True, "edge-bad", 1.0, 1.0, 0.0, 1, 1, 1, False))
++    raise AssertionError("GE permitio registrar una segunda base")
++except ValueError:
++    pass
++assert transito_nuevo.id not in ge.indices and segunda_base.id not in ge.indices
++
++print("OK: aristas invalidas no dejan los grafos parcialmente modificados")
+diff --git a/src/test/test_limite_temporal.py b/src/test/test_limite_temporal.py
+new file mode 100644
+index 0000000..b72db5c
+--- /dev/null
++++ b/src/test/test_limite_temporal.py
+@@ -0,0 +1,16 @@
++"""Regression test: no subsystem may advance beyond the simulation deadline."""
++
++import _paths
++from modelos.simulacion import Simulacion
++
++sim = Simulacion.desde_json(str(_paths.ESCENARIO_MINIMO))
++sim.tiempo_max = 0.1
++eventos = sim.avanzar(1.0)
++
++assert sim.estado == "victoria_resistencia"
++assert abs(sim.tiempo - 0.1) < 1e-10
++assert abs(sim.convoy.tiempo_transcurrido - 0.1) < 1e-10
++assert abs(sim.grafo_ge.tiempo_actual - 0.1) < 1e-10
++assert abs(sim.grafo_ge.reloj_vuelos - 0.1) < 1e-10
++assert any("resistencia" in evento for evento in eventos)
++print("OK: ningun subsistema avanza mas alla de 0.1 s")
+diff --git a/src/test/test_presupuesto.py b/src/test/test_presupuesto.py
+index 73943e8..7a6011e 100644
+--- a/src/test/test_presupuesto.py
++++ b/src/test/test_presupuesto.py
+@@ -98,7 +98,7 @@ torre_v.torre.reservar([art])
+ torre_v.torre.agregar_soldado(art)
+ 
+ p_combate = Presupuesto(200)
+-convoy = Convoy(gm, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # recompensas: 50 + 100 = 150
++convoy = Convoy(gm, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # recompensas: 50 + 100 = 150
+ convoy.avanzar_tiempo(1.0, [torre_v], alpha=0.0)
+ res_ataque = convoy.aplicar_ataques_torres([torre_v], dt=5.0, presupuesto=p_combate)  # 100 dano en area -> mata ambas
+ assert len(res_ataque["eliminadas"]) == 2
+diff --git a/src/test/test_reconstruccion_tiempo.py b/src/test/test_reconstruccion_tiempo.py
+new file mode 100644
+index 0000000..e5a4858
+--- /dev/null
++++ b/src/test/test_reconstruccion_tiempo.py
+@@ -0,0 +1,60 @@
++"""Regression test for bridge repair completing within a larger external dt."""
++
++import _paths
++from modelos.ge.aristaGE import AristaGE
++from modelos.ge.desplazamiento import Desplazamiento
++from modelos.ge.grafoGE import GrafoGE
++from modelos.ge.soldado import Soldado
++from modelos.ge.verticeGE import VerticeGE
++from modelos.gm.aristaGM import AristaGM
++from modelos.gm.convoyGM import Convoy
++from modelos.gm.grafoGM import GrafoGM
++from modelos.gm.unidadGM import UnidadEnemiga
++from modelos.gm.verticeGM import VerticeGM
++from modelos.simulacion import Simulacion
++
++
++# A long enemy corridor keeps the simulation active while GE is tested.
++e = VerticeGM("E", (1.0, 1.0), True, False)
++s = VerticeGM("S", (101.0, 1.0), False, True)
++gm = GrafoGM(dirigido=False)
++gm.agregarArista(AristaGM("c1", e, s, True, 100.0, 1.0))
++assert gm.validar_entrada_salida(e, s)
++convoy = Convoy(gm, [UnidadEnemiga("u1", "tanque")])
++
++base = VerticeGE("B", (1.0, 2.0), "base")
++a = VerticeGE("A", (2.0, 2.0), "transito")
++t = VerticeGE("T", (3.0, 2.0), "transito")
++ge = GrafoGE(base, cantidad_k=1, personal_disponible=0)
++bridge = AristaGE(a, t, False, "puente", 1.0, 1.0, 0.5, 1, 1, 1, True)
++bridge.resistencia_actual = 0
++bridge.en_reconstruccion = True
++bridge.tiempo_restante_reconstruccion = 0.5
++ge.agregarArista(AristaGE(base, a, True, "camino", 1.0, 1.0, 0.0, 1, 1, 1, False))
++ge.agregarArista(bridge)
++ge.puentes_en_reconstruccion.append(bridge)
++
++soldado = Soldado("infanteria")
++ge.registrar_soldado(soldado)
++base.soldados_presentes.remove(soldado)
++a.soldados_presentes.append(soldado)
++soldado.en_transito = True
++movimiento = Desplazamiento(1, [soldado], "pie", a, t, [(a, t, bridge)], 1.0)
++movimiento.estado = "detenido"
++movimiento.vertice_actual = a
++ge.desplazamientos.append(movimiento)
++
++sim = Simulacion(ge, gm, convoy, alpha=0.0)
++sim.tiempo_max = 10.0
++sim.avanzar(1.0)
++
++assert abs(sim.tiempo - 1.0) < 1e-9
++assert bridge.habilitado and bridge.resistencia_actual == bridge.resistencia_max
++assert movimiento.estado == "en_curso"
++assert movimiento.vertice_actual is a
++assert movimiento.en_tramo is True
++assert abs(movimiento.tiempo_restante_tramo - 0.5) < 1e-8
++assert abs(ge.tiempo_actual - 1.0) < 1e-9
++reconstrucciones = [t for t, mensaje in ge.registro_eventos if "fue reconstruido" in mensaje]
++assert reconstrucciones and abs(reconstrucciones[0] - 0.5) < 1e-9, ge.registro_eventos
++print("OK: puente reconstruido en t=0.5; soldado solo avanzo 0.5 s")
+diff --git a/src/test/test_tiempo_simulacion.py b/src/test/test_tiempo_simulacion.py
+new file mode 100644
+index 0000000..24606c5
+--- /dev/null
++++ b/src/test/test_tiempo_simulacion.py
+@@ -0,0 +1,101 @@
++"""Regression tests for dt-independent convoy combat and soldier arrival timing."""
++
++import _paths
++from modelos.ge.aristaGE import AristaGE
++from modelos.ge.grafoGE import GrafoGE
++from modelos.ge.soldado import Soldado
++from modelos.ge.torre import Torre
++from modelos.ge.verticeGE import VerticeGE
++from modelos.gm.aristaGM import AristaGM
++from modelos.gm.convoyGM import Convoy
++from modelos.gm.grafoGM import GrafoGM
++from modelos.gm.unidadGM import UnidadEnemiga
++from modelos.gm.verticeGM import VerticeGM
++from modelos.simulacion import Simulacion
++
++
++def crear_gm(longitud=10.0, velocidad=1.0):
++    entrada = VerticeGM("E", (1.0, 1.0), True, False)
++    salida = VerticeGM("S", (1.0 + longitud, 1.0), False, True)
++    gm = GrafoGM(dirigido=False)
++    gm.agregarArista(AristaGM("c1", entrada, salida, True, longitud, velocidad))
++    assert gm.validar_entrada_salida(entrada, salida)
++    return gm
++
++
++def crear_ge_con_torre(posicion=(10.0, 1.0), alcance=1.0, dano=20.0, frecuencia=1.0):
++    base = VerticeGE("B", (1.0, 2.0), "base")
++    vertice_torre = VerticeGE("T", posicion, "candidato a torre", radio_vigilancia=1.0, altura=0.0)
++    ge = GrafoGE(base, cantidad_k=1, personal_disponible=0)
++    ge.agregarVertice(base)
++    ge.agregarVertice(vertice_torre)
++    vertice_torre.torre = Torre(altura=0.0, beta=0.0)
++    soldado = Soldado("infanteria")
++    soldado.alcance_base = alcance
++    soldado.daño = dano
++    soldado.frecuencia = frecuencia
++    assert vertice_torre.torre.reservar([soldado])
++    vertice_torre.torre.agregar_soldado(soldado, tiempo_llegada=None)
++    ge.torres = [vertice_torre]
++    return ge, base, vertice_torre, soldado
++
++
++def ejecutar_simulacion_con_pasos(pasos):
++    ge, _, _, _ = crear_ge_con_torre(posicion=(11.0, 1.0))
++    gm = crear_gm(10.0, 1.0)
++    convoy = Convoy(gm, [UnidadEnemiga("u1", "soldado_robot")])
++    sim = Simulacion(ge, gm, convoy, alpha=0.0)
++    sim.tiempo_max = 20.0
++    for paso in pasos:
++        sim.avanzar(paso)
++    unidad = convoy.unidades[0]
++    return sim, unidad
++
++
++# A large external dt and 1000 small external dt calls must produce the same result.
++sim_grande, unidad_grande = ejecutar_simulacion_con_pasos([10.0])
++sim_pequeno, unidad_pequena = ejecutar_simulacion_con_pasos([0.01] * 1000)
++sim_medio, unidad_medio = ejecutar_simulacion_con_pasos([0.1] * 100)
++sim_irregular, unidad_irregular = ejecutar_simulacion_con_pasos([0.003, 0.017] * 500)
++assert sim_grande.estado == sim_pequeno.estado == sim_medio.estado == sim_irregular.estado == "derrota"
++assert abs(unidad_grande.resistencia_actual - 30.0) < 0.05
++assert abs(unidad_grande.resistencia_actual - unidad_pequena.resistencia_actual) < 1e-8
++assert abs(unidad_grande.resistencia_actual - unidad_medio.resistencia_actual) < 1e-8
++assert abs(unidad_grande.resistencia_actual - unidad_irregular.resistencia_actual) < 1e-8
++assert abs(sim_grande.tiempo - sim_pequeno.tiempo) < 1e-10
++print("OK: resultado de combate independiente del dt externo")
++
++
++def ejecutar_llegada_soldado(pasos):
++    gm = crear_gm(100.0, 1.0)
++    convoy = Convoy(gm, [UnidadEnemiga("u1", "tanque")])
++
++    base = VerticeGE("B", (1.0, 2.0), "base")
++    destino = VerticeGE("T", (2.0, 2.0), "candidato a torre")
++    ge = GrafoGE(base, cantidad_k=1, personal_disponible=0)
++    ge.agregarArista(AristaGE(base, destino, True, "ge1", 0.5, 0.5, 0, 1, 1, 1, False))
++    destino.torre = Torre(altura=0.0, beta=0.0)
++    ge.torres = [destino]
++
++    # The enemy path is within range for the whole measured interval.
++    soldado = Soldado("infanteria")
++    soldado.daño = 10.0
++    soldado.frecuencia = 1.0
++    soldado.alcance_base = 1000.0
++    ge.registrar_soldado(soldado)
++    sim = Simulacion(ge, gm, convoy, alpha=0.0)
++    sim.tiempo_max = 5.0
++    ok, _ = sim.despachar_terrestre(base, destino, [soldado], "pie")
++    assert ok
++    for paso in pasos:
++        sim.avanzar(paso)
++    return sim, convoy, soldado
++
++
++sim_entero, convoy_entero, soldado_entero = ejecutar_llegada_soldado([1.0])
++sim_dividido, convoy_dividido, soldado_dividido = ejecutar_llegada_soldado([0.5, 0.5])
++assert abs(soldado_entero.tiempo_llegada - 0.5) < 1e-9
++assert abs(convoy_entero.unidades[0].resistencia_actual - 195.0) < 0.05
++assert abs(convoy_entero.unidades[0].resistencia_actual - convoy_dividido.unidades[0].resistencia_actual) < 1e-8
++assert abs(soldado_entero.tiempo_llegada - soldado_dividido.tiempo_llegada) < 1e-9
++print("OK: soldado empieza a atacar en la siguiente actualizacion tras llegar")
+diff --git a/src/test/test_unidades.py b/src/test/test_unidades.py
+new file mode 100644
+index 0000000..31fb718
+--- /dev/null
++++ b/src/test/test_unidades.py
+@@ -0,0 +1,33 @@
++"""Only the three defensive specialities from the scenario are accepted."""
++
++from modelos.ge.soldado import Soldado
++from modelos.presupuesto import Presupuesto
++from modelos.gm.unidadGM import UnidadEnemiga
++
++presupuesto = Presupuesto(1000)
++antes = presupuesto.resumen().copy()
++for tipo in ("medico", "moto", "", None, ["artillero"]):
++    try:
++        presupuesto.comprar_soldado(tipo)
++        raise AssertionError(f"Se acepto una especialidad inexistente: {tipo!r}")
++    except ValueError:
++        pass
++    assert presupuesto.resumen() == antes
++
++for tipo in ("medico", "moto", "tanque", None):
++    if tipo in ("tanque",):
++        continue
++    try:
++        Soldado(tipo)
++        raise AssertionError(f"Soldado acepto una especialidad inexistente: {tipo!r}")
++    except ValueError:
++        pass
++
++try:
++    UnidadEnemiga("u-bad", "moto")
++    raise AssertionError("UnidadEnemiga acepto un tipo inexistente")
++except ValueError:
++    pass
++
++assert UnidadEnemiga("u1", "soldado_robot").resistencia_max == 50
++print("OK: especialidades desconocidas rechazadas sin cambiar presupuesto")
+diff --git a/src/test/test_validaciones_modelos.py b/src/test/test_validaciones_modelos.py
+new file mode 100644
+index 0000000..9cbbacc
+--- /dev/null
++++ b/src/test/test_validaciones_modelos.py
+@@ -0,0 +1,61 @@
++"""Constructors reject non-finite, non-positive, or malformed model data."""
++
++from modelos.ge.aristaGE import AristaGE
++from modelos.ge.helicoptero import Helicoptero
++from modelos.ge.torre import Torre
++from modelos.ge.verticeGE import VerticeGE
++from modelos.gm.aristaGM import AristaGM
++from modelos.gm.verticeGM import VerticeGM
++from modelos.vertice import Vertice
++
++b = VerticeGE("B", (1.0, 1.0), "base")
++a = VerticeGE("A", (2.0, 1.0), "transito")
++
++for args in (
++    (b, a, True, "x1", -1.0, 1.0, 0.0, 1, 1, 1, False),
++    (b, a, True, "x2", 1.0, float("nan"), 0.0, 1, 1, 1, False),
++    (b, a, True, "x3", 1.0, 1.0, 0.5, -1, 0, -1, True),
++):
++    try:
++        AristaGE(*args)
++        raise AssertionError(f"AristaGE acepto parametros invalidos: {args}")
++    except ValueError:
++        pass
++
++x = Vertice("X", (0.0, 0.0))
++y = Vertice("Y", (1.0, 0.0))
++for longitud, velocidad in ((-1, 1), (1, 0), (float("nan"), 1), (1, float("inf"))):
++    try:
++        AristaGM("bad", x, y, True, longitud, velocidad)
++        raise AssertionError("AristaGM acepto longitud/velocidad invalida")
++    except ValueError:
++        pass
++
++for coords in ((float("nan"), 1.0), (1.0, float("inf")), (1.0,)):
++    try:
++        VerticeGM("bad", coords, False, False)
++        raise AssertionError("VerticeGM acepto coordenadas invalidas")
++    except ValueError:
++        pass
++for args in ((float("nan"), 1.0), (1.0, float("inf")), (-1.0, 0.0)):
++    try:
++        VerticeGE("bad", (1.0, 1.0), "transito", radio_vigilancia=args[0], altura=args[1])
++        raise AssertionError("VerticeGE acepto radio/altura invalida")
++    except ValueError:
++        pass
++
++for args in ((float("nan"), 0.1), (1.0, float("inf")), (-1.0, 0.0)):
++    try:
++        Torre(*args)
++        raise AssertionError("Torre acepto altura/beta invalida")
++    except ValueError:
++        pass
++
++for args in (("H", float("nan"), 10, 1), ("H", 1, float("inf"), 1), ("H", 0, 10, 1)):
++    try:
++        Helicoptero(*args)
++        raise AssertionError("Helicoptero acepto parametros invalidos")
++    except ValueError:
++        pass
++
++print("OK: constructores rechazan datos invalidos")
+diff --git a/src/test/test_validador.py b/src/test/test_validador.py
+index 717d096..ada596c 100644
+--- a/src/test/test_validador.py
++++ b/src/test/test_validador.py
+@@ -57,11 +57,21 @@ errores = validar_escenario(malo)
+ assert any("vertice_inicial" in e for e in errores), errores
+ print("ok: detecta heli con vertice invalido")
+ 
+-# 8. k_torres mayor que candidatos
++# 8. K representa un maximo: puede superar el numero de candidatos.
+ malo = copy.deepcopy(datos)
+ malo["k_torres"] = 99
+ errores = validar_escenario(malo)
+-assert any("k_torres" in e for e in errores), errores
+-print("ok: detecta k_torres excesivo")
++assert errores == [], errores
++print("ok: permite K superior a los candidatos")
++
++# 9. Identificadores JSON no hashables producen errores descriptivos, no TypeError.
++malo = copy.deepcopy(datos)
++malo["gm"]["vertices"][1]["id"] = ["id-invalido"]
++malo["gm"]["aristas"][0]["inicio"] = {"id": "E"}
++malo["ge"]["vertices"][1]["id"] = ["otro-id-invalido"]
++malo["helicopteros"][0]["vertice_inicial"] = ["B1"]
++errores = validar_escenario(malo)
++assert errores and any("identificador" in e or "id valido" in e for e in errores), errores
++print("ok: detecta identificadores JSON malformados sin lanzar excepciones")
+ 
+ print("test_validador OK")
+diff --git a/src/validador_escenario.py b/src/validador_escenario.py
+index 23833e1..292a367 100644
+--- a/src/validador_escenario.py
++++ b/src/validador_escenario.py
+@@ -10,13 +10,25 @@ TIPOS_POSICION_VALIDOS = (
+ 
+ 
+ def _es_numero_finito(valor) -> bool:
+-    return isinstance(valor, (int, float)) and not isinstance(valor, bool) and math.isfinite(valor)
++    if not isinstance(valor, (int, float)) or isinstance(valor, bool):
++        return False
++    try:
++        return math.isfinite(valor)
++    except (OverflowError, TypeError, ValueError):
++        return False
+ 
+ 
+ def _es_entero(valor) -> bool:
+     return isinstance(valor, int) and not isinstance(valor, bool)
+ 
+ 
++def _id_valido(valor) -> bool:
++    """Scenario identifiers are non-empty strings or integers (never booleans)."""
++    if isinstance(valor, bool) or not isinstance(valor, (str, int)):
++        return False
++    return not isinstance(valor, str) or bool(valor.strip())
++
++
+ def _ids_vertices(vertices):
+     vistos = set()
+     duplicados = set()
+@@ -24,7 +36,7 @@ def _ids_vertices(vertices):
+         if not isinstance(v, dict):
+             continue
+         vid = v.get("id")
+-        if vid is None or (isinstance(vid, str) and not vid.strip()):
++        if not _id_valido(vid):
+             continue
+         if vid in vistos:
+             duplicados.add(vid)
+@@ -35,14 +47,14 @@ def _ids_vertices(vertices):
+ def _validar_aristas(nombre, aristas, ids_vertices, errores):
+     if not isinstance(aristas, list):
+         errores.append(f"{nombre}.aristas debe ser una lista")
+-        return []
++        return set()
+     ids_arista = set()
+     for i, a in enumerate(aristas):
+         if not isinstance(a, dict):
+             errores.append(f"{nombre}.aristas[{i}] debe ser un objeto")
+             continue
+         aid = a.get("id")
+-        if aid is None or (isinstance(aid, str) and not aid.strip()):
++        if not _id_valido(aid):
+             errores.append(f"{nombre}.aristas[{i}] sin id valido")
+         elif aid in ids_arista:
+             errores.append(f"{nombre}.aristas id duplicado: {aid}")
+@@ -51,11 +63,15 @@ def _validar_aristas(nombre, aristas, ids_vertices, errores):
+ 
+         inicio = a.get("inicio")
+         fin = a.get("fin")
+-        if inicio not in ids_vertices:
++        if not _id_valido(inicio):
++            errores.append(f"{nombre}.aristas[{i}] inicio debe ser un identificador valido")
++        elif inicio not in ids_vertices:
+             errores.append(f"{nombre}.aristas[{i}] inicio '{inicio}' no esta en vertices")
+-        if fin not in ids_vertices:
++        if not _id_valido(fin):
++            errores.append(f"{nombre}.aristas[{i}] fin debe ser un identificador valido")
++        elif fin not in ids_vertices:
+             errores.append(f"{nombre}.aristas[{i}] fin '{fin}' no esta en vertices")
+-        if inicio is not None and fin is not None and inicio == fin:
++        if _id_valido(inicio) and _id_valido(fin) and inicio == fin:
+             errores.append(f"{nombre}.aristas[{i}] no puede conectar un vertice consigo mismo")
+     return ids_arista
+ 
+@@ -121,7 +137,7 @@ def validar_escenario(datos: dict) -> list[str]:
+                     errores.append(f"gm.vertices[{i}] debe ser un objeto")
+                     continue
+                 vid = v.get("id")
+-                if vid is None or (isinstance(vid, str) and not vid.strip()):
++                if not _id_valido(vid):
+                     errores.append(f"gm.vertices[{i}] sin id valido")
+                 if not _es_numero_finito(v.get("x")) or not _es_numero_finito(v.get("y")):
+                     errores.append(f"gm.vertice '{vid}' debe tener coordenadas x, y finitas")
+@@ -135,10 +151,10 @@ def validar_escenario(datos: dict) -> list[str]:
+ 
+             entrada = gm.get("entrada")
+             salida = gm.get("salida")
+-            if entrada is not None and entrada not in ids_gm:
+-                errores.append(f"gm.entrada '{entrada}' no esta en vertices")
+-            if salida is not None and salida not in ids_gm:
+-                errores.append(f"gm.salida '{salida}' no esta en vertices")
++            if not _id_valido(entrada) or entrada not in ids_gm:
++                errores.append(f"gm.entrada '{entrada}' no es un identificador valido de vertices")
++            if not _id_valido(salida) or salida not in ids_gm:
++                errores.append(f"gm.salida '{salida}' no es un identificador valido de vertices")
+             if entrada is not None and salida is not None and entrada == salida:
+                 errores.append("gm.entrada y gm.salida no pueden ser el mismo vertice")
+             if len(entradas_marcadas) != 1 or (entrada is not None and entradas_marcadas != [entrada]):
+@@ -193,7 +209,7 @@ def validar_escenario(datos: dict) -> list[str]:
+                     errores.append(f"ge.vertices[{i}] debe ser un objeto")
+                     continue
+                 vid = v.get("id")
+-                if vid is None or (isinstance(vid, str) and not vid.strip()):
++                if not _id_valido(vid):
+                     errores.append(f"ge.vertices[{i}] sin id valido")
+ 
+                 x = v.get("x")
+@@ -204,7 +220,7 @@ def validar_escenario(datos: dict) -> list[str]:
+                 tipo = v.get("tipo")
+                 if tipo not in TIPOS_POSICION_VALIDOS:
+                     errores.append(f"ge.vertice '{vid}' tipo invalido: {tipo}")
+-                else:
++                elif _id_valido(vid):
+                     tipos_por_id[vid] = tipo
+                     if tipo == "base":
+                         bases_encontradas.append(vid)
+@@ -222,11 +238,10 @@ def validar_escenario(datos: dict) -> list[str]:
+                 errores.append(f"ge debe tener exactamente una base (se encontraron {len(bases_encontradas)})")
+ 
+             base = ge.get("base")
+-            if base is not None:
+-                if base not in ids_ge:
+-                    errores.append(f"ge.base '{base}' no esta en vertices")
+-                elif tipos_por_id.get(base) != "base":
+-                    errores.append(f"ge.base '{base}' debe tener tipo 'base'")
++            if not _id_valido(base) or base not in ids_ge:
++                errores.append(f"ge.base '{base}' no es un identificador valido de vertices")
++            elif tipos_por_id.get(base) != "base":
++                errores.append(f"ge.base '{base}' debe tener tipo 'base'")
+ 
+             aristas_ge = ge.get("aristas")
+             _validar_aristas("ge", aristas_ge, ids_ge, errores)
+@@ -313,7 +328,7 @@ def validar_escenario(datos: dict) -> list[str]:
+                 errores.append(f"helicopteros[{i}] debe ser un objeto")
+                 continue
+             hid = h.get("id")
+-            if hid is None or (isinstance(hid, str) and not hid.strip()):
++            if not _id_valido(hid):
+                 errores.append(f"helicopteros[{i}] sin id valido")
+             elif hid in ids_heli:
+                 errores.append(f"helicopteros id duplicado: {hid}")
+@@ -326,23 +341,16 @@ def validar_escenario(datos: dict) -> list[str]:
+             if not _es_entero(h.get("usos_maximos")) or h["usos_maximos"] <= 0:
+                 errores.append(f"helicoptero '{hid}' usos_maximos debe ser entero > 0")
+             vertice_inicial = h.get("vertice_inicial")
+-            if vertice_inicial is not None and ids_ge_para_heli and vertice_inicial not in ids_ge_para_heli:
++            if vertice_inicial is not None and (
++                not _id_valido(vertice_inicial)
++                or (ids_ge_para_heli and vertice_inicial not in ids_ge_para_heli)
++            ):
+                 errores.append(
+-                    f"helicoptero '{hid}' vertice_inicial '{vertice_inicial}' no esta en ge.vertices"
++                    f"helicoptero '{hid}' vertice_inicial '{vertice_inicial}' no es un identificador valido de ge.vertices"
+                 )
+ 
+-    # k_torres cannot exceed candidate tower positions
+-    if isinstance(ge, dict) and isinstance(ge.get("vertices"), list) and "k_torres" in datos:
+-        n_candidatos = sum(
+-            1
+-            for v in ge["vertices"]
+-            if isinstance(v, dict) and v.get("tipo") == "candidato a torre"
+-        )
+-        k_torres = datos.get("k_torres")
+-        if _es_entero(k_torres) and k_torres > n_candidatos:
+-            errores.append(
+-                f"k_torres ({k_torres}) no puede superar candidatos a torre ({n_candidatos})"
+-            )
++    # K is a maximum, not an exact requirement. The tower-selection algorithm
++    # already stops when no candidate contributes additional corridor coverage.
+ 
+     # Validate entry -> exit path in GM using GrafoGM.validar_entrada_salida
+     if gm_estructuralmente_valido:
+diff --git a/src/vista/main.py b/src/vista/main.py
+index 3aa64dd..32c3c23 100644
+--- a/src/vista/main.py
++++ b/src/vista/main.py
+@@ -236,7 +236,6 @@ def main(ruta_escenario: str | None = None):
+         ruta_actual = p if p.is_absolute() else ROOT / p
+ 
+     mensaje_error = ""
+-    dt_base = 1.0 / 30.0
+     velocidades = [0.5, 1.0, 2.0, 4.0]
+     idx_vel = 1
+ 
+@@ -346,6 +345,10 @@ def main(ruta_escenario: str | None = None):
+                 lanzar_alerta(msg, "ok" if ok else "error", 3.5)
+ 
+         while en_simulacion:
++            # Measure elapsed wall-clock time once per rendered frame. Simulacion has
++            # its own fixed-step accumulator, so drawing frequency no longer defines
++            # the logical simulation clock.
++            dt_real = clock.tick(60) / 1000.0
+             ancho, alto = screen.get_size()
+             area_mapa = (0, BARRA_SUP_ALTO, ancho - PANEL_ANCHO, alto - BARRA_SUP_ALTO - BARRA_INF_ALTO)
+ 
+@@ -463,17 +466,17 @@ def main(ruta_escenario: str | None = None):
+                 break
+ 
+             if fase == "PLANIFICACION":
+-                animador.actualizar(dt_base)
++                animador.actualizar(dt_real)
+                 estado_anim = animador.estado_visual()
+                 banner_txt = estado_anim["descripcion"]
+                 banner_lvl = "info"
+             else:
+                 estado_anim = None
+                 if not pausado and sim.estado == "en_curso":
+-                    sim.avanzar(dt_base * velocidades[idx_vel])
++                    sim.avanzar(dt_real * velocidades[idx_vel])
+ 
+                 if alerta_ttl > 0:
+-                    alerta_ttl = max(0.0, alerta_ttl - dt_base)
++                    alerta_ttl = max(0.0, alerta_ttl - dt_real)
+                     if alerta_ttl == 0.0:
+                         alerta_texto = ""
+ 
+@@ -544,7 +547,6 @@ def main(ruta_escenario: str | None = None):
+                 mostrar_leyenda,
+             )
+             pygame.display.flip()
+-            clock.tick(30)
+ 
+     pygame.quit()
+ 

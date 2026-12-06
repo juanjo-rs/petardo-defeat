@@ -1,38 +1,73 @@
+import math
+
 from .soldado import Soldado
 
-class Torre:
 
-    CAPACIDAD_MAXIMA = 3  # soldiers per tower (occupants + confirmed reservations)
-    
-    def __init__(self,altura,beta):
-        self.altura=altura
-        self.soldados=[]
-        self.beta=beta
-        self.reservas=0
-        
-    def alcance_efectivo(self, soldado:Soldado):
+class Torre:
+    CAPACIDAD_MAXIMA = 3  # Occupants plus confirmed reservations.
+
+    def __init__(self, altura, beta):
+        for nombre, valor in (("altura", altura), ("beta", beta)):
+            if (
+                not isinstance(valor, (int, float))
+                or isinstance(valor, bool)
+                or not math.isfinite(valor)
+                or valor < 0
+            ):
+                raise ValueError(f"{nombre} debe ser finito y no negativo")
+        self.altura = altura
+        self.soldados = []
+        self.beta = beta
+        self.reservas = 0
+        # Track reservation ownership, not just a counter, so an unrelated soldier
+        # cannot consume a slot reserved for another movement/flight.
+        self._soldados_reservados = set()
+
+    def alcance_efectivo(self, soldado: Soldado):
         return soldado.alcance_base * (1 + self.beta * self.altura)
-    
+
     def cupos_libres(self):
-        # Free slots once occupants and confirmed reservations are counted
         return self.CAPACIDAD_MAXIMA - len(self.soldados) - self.reservas
 
     def reservar(self, soldados_a_llegar: list[Soldado]):
-        suma = len(self.soldados) + self.reservas + len(soldados_a_llegar)
-        if suma <= self.CAPACIDAD_MAXIMA:
-         self.reservas += len(soldados_a_llegar)
-         return True
-        else:
-         return False
-        
-    def agregar_soldado(self,soldado:Soldado,tiempo_llegada=None): ##llamar primero resevar
-        if self.reservas > 0:
-            self.reservas-=1
+        if not isinstance(soldados_a_llegar, (list, tuple)) or not soldados_a_llegar:
+            return False
+        if any(not isinstance(soldado, Soldado) for soldado in soldados_a_llegar):
+            return False
+        if len(set(soldados_a_llegar)) != len(soldados_a_llegar):
+            return False
+        if any(
+            soldado in self.soldados or soldado in self._soldados_reservados
+            for soldado in soldados_a_llegar
+        ):
+            return False
+        if len(self.soldados) + self.reservas + len(soldados_a_llegar) > self.CAPACIDAD_MAXIMA:
+            return False
+
+        self._soldados_reservados.update(soldados_a_llegar)
+        self.reservas = len(self._soldados_reservados)
+        return True
+
+    def agregar_soldado(self, soldado: Soldado, tiempo_llegada=None):
+        """Add a soldier only if this exact soldier owns a confirmed reservation."""
+        if not isinstance(soldado, Soldado):
+            raise TypeError("solo se pueden agregar instancias de Soldado")
+        if soldado in self.soldados:
+            raise ValueError("el soldado ya ocupa esta torre")
+        if soldado not in self._soldados_reservados:
+            raise ValueError("el soldado no tiene una reserva confirmada en esta torre")
+        if len(self.soldados) >= self.CAPACIDAD_MAXIMA:
+            raise ValueError("la torre alcanzo su capacidad maxima")
+
+        self._soldados_reservados.remove(soldado)
+        self.reservas = len(self._soldados_reservados)
         soldado.en_transito = False
         soldado.tiempo_llegada = tiempo_llegada
         self.soldados.append(soldado)
 
-    def retirar_soldado(self,soldado:Soldado):
+    def retirar_soldado(self, soldado: Soldado):
         if soldado in self.soldados:
             self.soldados.remove(soldado)
             soldado.tiempo_llegada = None
+            return True
+        return False
