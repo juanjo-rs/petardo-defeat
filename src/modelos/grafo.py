@@ -11,7 +11,7 @@ class Grafo:
         self.matriz_adyacencia = []
         self.indices = {}
         self.indices_aristas = {}
-
+##los siguientes metodos son un poco raros pero solo son para validar para el json
     @staticmethod
     def _validar_identificador(identificador, etiqueta="identificador"):
         if not isinstance(identificador, (str, int)) or isinstance(identificador, bool):
