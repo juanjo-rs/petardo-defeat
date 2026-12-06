@@ -1,10 +1,10 @@
 {
-  "presupuesto_inicial": 1200,
+  "presupuesto_inicial": 2200,
   "k_torres": 2,
-  "alpha": 0.35,
+  "alpha": 0.45,
   "beta": 0.25,
   "d0": 18.0,
-  "tiempo_max": 240,
+  "tiempo_max": 300,
   "gm": {
     "entrada": "E",
     "salida": "S",
@@ -18,20 +18,20 @@
       {"id": "S", "x": 18.0, "y": 6.0, "es_entrada": false, "es_salida": true}
     ],
     "aristas": [
-      {"id": "m1", "inicio": "E", "fin": "A1", "longitud": 24, "velocidad": 3.5},
-      {"id": "m2", "inicio": "E", "fin": "A2", "longitud": 26, "velocidad": 3.5},
-      {"id": "m3", "inicio": "E", "fin": "B2_M", "longitud": 30, "velocidad": 4.0},
-      {"id": "m4", "inicio": "A1", "fin": "B1_M", "longitud": 22, "velocidad": 3.8},
-      {"id": "m5", "inicio": "A1", "fin": "B2_M", "longitud": 24, "velocidad": 3.5},
-      {"id": "m6", "inicio": "A2", "fin": "B3_M", "longitud": 22, "velocidad": 3.8},
-      {"id": "m7", "inicio": "B1_M", "fin": "S", "longitud": 24, "velocidad": 4.0},
-      {"id": "m8", "inicio": "B2_M", "fin": "S", "longitud": 22, "velocidad": 4.2},
-      {"id": "m9", "inicio": "B3_M", "fin": "S", "longitud": 24, "velocidad": 4.0}
+      {"id": "m1", "inicio": "E", "fin": "A1", "longitud": 36, "velocidad": 1.2},
+      {"id": "m2", "inicio": "E", "fin": "A2", "longitud": 38, "velocidad": 1.2},
+      {"id": "m3", "inicio": "E", "fin": "B2_M", "longitud": 42, "velocidad": 1.3},
+      {"id": "m4", "inicio": "A1", "fin": "B1_M", "longitud": 34, "velocidad": 1.2},
+      {"id": "m5", "inicio": "A1", "fin": "B2_M", "longitud": 36, "velocidad": 1.2},
+      {"id": "m6", "inicio": "A2", "fin": "B3_M", "longitud": 34, "velocidad": 1.2},
+      {"id": "m7", "inicio": "B1_M", "fin": "S", "longitud": 36, "velocidad": 1.2},
+      {"id": "m8", "inicio": "B2_M", "fin": "S", "longitud": 34, "velocidad": 1.3},
+      {"id": "m9", "inicio": "B3_M", "fin": "S", "longitud": 36, "velocidad": 1.2}
     ]
   },
   "ge": {
     "base": "BASE",
-    "personal_disponible": 4,
+    "personal_disponible": 6,
     "vertices": [
       {"id": "BASE", "x": 2.0, "y": 6.0, "tipo": "base", "radio_vigilancia": 0, "altura": 0},
       {"id": "TR1", "x": 6.0, "y": 6.0, "tipo": "transito", "radio_vigilancia": 0, "altura": 0},
@@ -55,9 +55,9 @@
     ]
   },
   "convoy": {
-    "tanque": 3,
-    "camion": 3,
-    "soldado_robot": 3
+    "tanque": 1,
+    "camion": 2,
+    "soldado_robot": 1
   },
   "helicopteros": [
     {"id": "heli_asalto", "velocidad": 9.0, "costo": 300, "usos_maximos": 2, "vertice_inicial": "BASE"},

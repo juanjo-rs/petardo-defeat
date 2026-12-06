@@ -48,4 +48,20 @@ errores = validar_escenario(malo)
 assert any("unidad" in e for e in errores), errores
 print("ok: detecta convoy vacio")
 
+# 7. helicoptero con vertice_inicial invalido
+malo = copy.deepcopy(datos)
+malo["helicopteros"] = [
+    {"id": "h_malo", "velocidad": 5.0, "costo": 100, "usos_maximos": 1, "vertice_inicial": "NO_EXISTE"}
+]
+errores = validar_escenario(malo)
+assert any("vertice_inicial" in e for e in errores), errores
+print("ok: detecta heli con vertice invalido")
+
+# 8. k_torres mayor que candidatos
+malo = copy.deepcopy(datos)
+malo["k_torres"] = 99
+errores = validar_escenario(malo)
+assert any("k_torres" in e for e in errores), errores
+print("ok: detecta k_torres excesivo")
+
 print("test_validador OK")

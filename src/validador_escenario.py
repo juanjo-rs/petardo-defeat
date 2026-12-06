@@ -288,30 +288,61 @@ def validar_escenario(datos: dict) -> list[str]:
     elif "convoy" in datos:
         errores.append("convoy debe ser un objeto")
 
-    # Validate Helicopters (optional)
+    # Collect GE vertex ids for helicopter placement checks
+    ids_ge_para_heli = set()
+    if isinstance(ge, dict) and isinstance(ge.get("vertices"), list):
+        ids_ge_para_heli, _ = _ids_vertices(ge["vertices"])
+
+    # Optional helicopters: top-level or inside ge.helicopteros
+    lista_helis = None
     if "helicopteros" in datos:
-        helicopteros = datos["helicopteros"]
-        if not isinstance(helicopteros, list):
+        lista_helis = datos["helicopteros"]
+        if not isinstance(lista_helis, list):
             errores.append("helicopteros debe ser una lista")
-        else:
-            ids_heli = set()
-            for i, h in enumerate(helicopteros):
-                if not isinstance(h, dict):
-                    errores.append(f"helicopteros[{i}] debe ser un objeto")
-                    continue
-                hid = h.get("id")
-                if hid is None or (isinstance(hid, str) and not hid.strip()):
-                    errores.append(f"helicopteros[{i}] sin id valido")
-                elif hid in ids_heli:
-                    errores.append(f"helicopteros id duplicado: {hid}")
-                else:
-                    ids_heli.add(hid)
-                if not _es_numero_finito(h.get("velocidad")) or h["velocidad"] <= 0:
-                    errores.append(f"helicoptero '{hid}' velocidad debe ser > 0")
-                if not _es_numero_finito(h.get("costo")) or h["costo"] < 0:
-                    errores.append(f"helicoptero '{hid}' costo debe ser >= 0")
-                if not _es_entero(h.get("usos_maximos")) or h["usos_maximos"] <= 0:
-                    errores.append(f"helicoptero '{hid}' usos_maximos debe ser entero > 0")
+            lista_helis = None
+    elif isinstance(ge, dict) and "helicopteros" in ge:
+        lista_helis = ge["helicopteros"]
+        if not isinstance(lista_helis, list):
+            errores.append("ge.helicopteros debe ser una lista")
+            lista_helis = None
+
+    if isinstance(lista_helis, list):
+        ids_heli = set()
+        for i, h in enumerate(lista_helis):
+            if not isinstance(h, dict):
+                errores.append(f"helicopteros[{i}] debe ser un objeto")
+                continue
+            hid = h.get("id")
+            if hid is None or (isinstance(hid, str) and not hid.strip()):
+                errores.append(f"helicopteros[{i}] sin id valido")
+            elif hid in ids_heli:
+                errores.append(f"helicopteros id duplicado: {hid}")
+            else:
+                ids_heli.add(hid)
+            if not _es_numero_finito(h.get("velocidad")) or h["velocidad"] <= 0:
+                errores.append(f"helicoptero '{hid}' velocidad debe ser > 0")
+            if not _es_numero_finito(h.get("costo")) or h["costo"] < 0:
+                errores.append(f"helicoptero '{hid}' costo debe ser >= 0")
+            if not _es_entero(h.get("usos_maximos")) or h["usos_maximos"] <= 0:
+                errores.append(f"helicoptero '{hid}' usos_maximos debe ser entero > 0")
+            vertice_inicial = h.get("vertice_inicial")
+            if vertice_inicial is not None and ids_ge_para_heli and vertice_inicial not in ids_ge_para_heli:
+                errores.append(
+                    f"helicoptero '{hid}' vertice_inicial '{vertice_inicial}' no esta en ge.vertices"
+                )
+
+    # k_torres cannot exceed candidate tower positions
+    if isinstance(ge, dict) and isinstance(ge.get("vertices"), list) and "k_torres" in datos:
+        n_candidatos = sum(
+            1
+            for v in ge["vertices"]
+            if isinstance(v, dict) and v.get("tipo") == "candidato a torre"
+        )
+        k_torres = datos.get("k_torres")
+        if _es_entero(k_torres) and k_torres > n_candidatos:
+            errores.append(
+                f"k_torres ({k_torres}) no puede superar candidatos a torre ({n_candidatos})"
+            )
 
     # Validate entry -> exit path in GM using GrafoGM.validar_entrada_salida
     if gm_estructuralmente_valido:
