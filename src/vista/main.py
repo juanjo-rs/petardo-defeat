@@ -50,8 +50,8 @@ def descubrir_escenarios() -> list[Path]:
     return encontrados
 
 
-def abrir_dialogo_archivo() -> Path | None:
-    """Opens a native OS file picker to load any .json scenario."""
+def abrir_dialogo_archivo() -> tuple[Path | None, str]:
+    """Opens a native OS file picker to load any .json scenario from the computer."""
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -60,18 +60,18 @@ def abrir_dialogo_archivo() -> Path | None:
         root.withdraw()
         root.attributes("-topmost", True)
         ruta = filedialog.askopenfilename(
-            title="Seleccionar escenario JSON",
-            initialdir=str(ROOT),
+            title="Seleccionar escenario JSON desde tu computadora",
+            initialdir=str(Path.home()),
             filetypes=[("Escenarios JSON", "*.json"), ("Todos los archivos", "*.*")],
         )
         root.destroy()
-        return Path(ruta) if ruta else None
-    except Exception:
-        return None
+        return (Path(ruta), "") if ruta else (None, "")
+    except Exception as exc:
+        return None, f"No se pudo abrir el explorador ({exc}). Arrastra el .json a la ventana."
 
 
 def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str = "") -> Path | None:
-    """Interactive Pygame menu to choose or browse a JSON scenario."""
+    """Interactive Pygame menu to choose, browse, or drag-and-drop a JSON scenario."""
     import pygame
 
     clock = pygame.time.Clock()
@@ -81,8 +81,8 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
 
     while True:
         ancho, alto = screen.get_size()
-        boton_abrir = pygame.Rect(40, alto - 78, 250, 38)
-        boton_refrescar = pygame.Rect(306, alto - 78, 190, 38)
+        boton_abrir = pygame.Rect(40, alto - 78, 285, 38)
+        boton_refrescar = pygame.Rect(340, alto - 78, 195, 38)
 
         rects_items: list[tuple[pygame.Rect, Path]] = []
         y_inicio = 120
@@ -98,6 +98,10 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return None
+            if event.type == pygame.DROPFILE:
+                archivo_soltado = Path(event.file)
+                if archivo_soltado.is_file():
+                    return archivo_soltado
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     return None
@@ -108,18 +112,22 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
                 elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and escenarios:
                     return escenarios[indice]
                 elif event.key == pygame.K_o:
-                    elegido = abrir_dialogo_archivo()
+                    elegido, err_dlg = abrir_dialogo_archivo()
                     if elegido is not None:
                         return elegido
+                    if err_dlg:
+                        error_actual = err_dlg
                 elif event.key == pygame.K_F5:
                     escenarios = descubrir_escenarios()
                     indice = 0
                     error_actual = ""
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if boton_abrir.collidepoint(event.pos):
-                    elegido = abrir_dialogo_archivo()
+                    elegido, err_dlg = abrir_dialogo_archivo()
                     if elegido is not None:
                         return elegido
+                    if err_dlg:
+                        error_actual = err_dlg
                 elif boton_refrescar.collidepoint(event.pos):
                     escenarios = descubrir_escenarios()
                     indice = 0
@@ -136,7 +144,7 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
         )
         screen.blit(
             font_chica.render(
-                "Flechas + Enter o clic en un JSON.  [O] Explorar otra carpeta   [F5] Refrescar   [ESC] Salir",
+                "Elige un JSON, pulsa [O] para subir desde tu PC, o arrastra un .json a esta ventana   [ESC] Salir",
                 True,
                 (165, 178, 196),
             ),
@@ -146,7 +154,7 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
         if not escenarios:
             screen.blit(
                 font.render(
-                    "No se encontraron archivos .json en el repositorio. Pulsa [O] para buscar uno.",
+                    "No hay archivos .json en el repo. Pulsa [O] o arrastra un JSON desde tu PC.",
                     True,
                     (220, 180, 90),
                 ),
@@ -181,7 +189,7 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
                     (caja_err.x + 10, caja_err.y + 8 + j * 18),
                 )
 
-        dibujar_boton(screen, boton_abrir, "[O] Abrir otro JSON...", font_chica, color_base=(42, 104, 78))
+        dibujar_boton(screen, boton_abrir, "[O] Subir JSON desde PC...", font_chica, color_base=(42, 104, 78))
         dibujar_boton(screen, boton_refrescar, "[F5] Refrescar lista", font_chica, color_base=(54, 64, 82))
 
         pygame.display.flip()
@@ -345,6 +353,11 @@ def main(ruta_escenario: str | None = None):
                 if event.type == pygame.QUIT:
                     pygame.quit()
                     return
+                if event.type == pygame.DROPFILE:
+                    archivo_soltado = Path(event.file)
+                    if archivo_soltado.is_file():
+                        ruta_actual = archivo_soltado
+                        en_simulacion = False
                 if event.type == pygame.KEYDOWN:
                     if event.key in (pygame.K_ESCAPE, pygame.K_m):
                         ruta_actual = None
@@ -361,10 +374,12 @@ def main(ruta_escenario: str | None = None):
                     elif event.key == pygame.K_r:
                         en_simulacion = False
                     elif event.key == pygame.K_o:
-                        nueva = abrir_dialogo_archivo()
+                        nueva, err_dlg = abrir_dialogo_archivo()
                         if nueva is not None:
                             ruta_actual = nueva
                             en_simulacion = False
+                        elif err_dlg:
+                            lanzar_alerta(err_dlg, "error", 4.5)
                     elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS, pygame.K_UP):
                         idx_vel = min(len(velocidades) - 1, idx_vel + 1)
                         pausado = False
@@ -465,7 +480,6 @@ def main(ruta_escenario: str | None = None):
                 banner_txt = "SIMULACION PAUSADA ([ESPACIO] para continuar)" if pausado else alerta_texto
                 banner_lvl = "warning" if pausado else alerta_nivel
 
-            # Promote critical engine events (bridge collapse/repair, heli redirect/return, convoy reroute) to banner
             if len(sim.historial_eventos) > eventos_vistos:
                 nuevos = sim.historial_eventos[eventos_vistos:]
                 eventos_vistos = len(sim.historial_eventos)
