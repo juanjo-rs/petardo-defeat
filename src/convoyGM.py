@@ -97,9 +97,10 @@ class Convoy:
 
         return self.llego_a_salida()
 
-    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0, tiempo_actual: float = None) -> dict:
+    def aplicar_ataques_torres(self, torres_activas: list, dt: float = 1.0, tiempo_actual: float = None, presupuesto=None) -> dict:
         """Applies attacks from active towers in range to alive convoy units over `dt` seconds.
-        A soldier that just arrived at a tower attacks only in a later combat update."""
+        A soldier that just arrived at a tower attacks only in a later combat update.
+        Si se pasa `presupuesto`, ingresa automaticamente las recompensas de unidades eliminadas."""
         resultado = {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
         if dt <= 0:
             return resultado
@@ -120,7 +121,7 @@ class Convoy:
                     continue
                 vivas = self.unidades_vivas()
                 if not vivas:
-                    return resultado
+                    break
                 if dist <= torre.alcance_efectivo(soldado):
                     dano = soldado.daño * soldado.frecuencia * dt
                     if dano <= 0:
@@ -137,6 +138,9 @@ class Convoy:
                         if murio:
                             resultado["eliminadas"].append(objetivo)
                             resultado["recompensa_total"] += objetivo.recompensa
+
+        if presupuesto is not None and resultado["recompensa_total"] > 0:
+            presupuesto.ingresar(resultado["recompensa_total"])
 
         return resultado
 

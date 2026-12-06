@@ -99,3 +99,53 @@ assert convoy3.tiempo_transcurrido == 4.0
 assert total_dano > 0
 assert any(u.id == "u1" and not u.viva for u in convoy3.unidades), "La moto (50 HP) debio morir bajo fuego"
 print("Test 3 (avanzar_tiempo + ataque torres): OK")
+
+# 4. Casos borde del convoy:
+# 4a. Decision directa de interseccion: alpha=0 toma vig1, alpha>0 toma seg1
+convoy_a0 = Convoy(g2, [UnidadEnemiga("u1", "camion")])
+convoy_a0.tomar_decision_interseccion([v_torre], alpha=0.0)
+assert convoy_a0.arista_actual.id == "vig1"
+
+convoy_a1 = Convoy(g2, [UnidadEnemiga("u1", "camion")])
+convoy_a1.tomar_decision_interseccion([v_torre], alpha=1.0)
+assert convoy_a1.arista_actual.id == "seg1"
+
+# 4b. Sin torres (incluso con alpha > 0): peso_dinamico == tiempo_recorrido, sin ataques
+convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "moto")])
+convoy_sin_torres.recalcular_pesos([], alpha=5.0)
+assert c_vig1.peso_dinamico == c_vig1.tiempo_recorrido
+res_sin = convoy_sin_torres.aplicar_ataques_torres([], dt=1.0)
+assert res_sin == {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
+convoy_sin_torres.avanzar_tiempo(10.0, [], alpha=5.0)
+assert convoy_sin_torres.llego_a_salida()
+
+# 4c. Todas las unidades mueren a mitad de arista: el convoy se congela y no otorga doble recompensa
+v_torre_letal = VerticeGE("TL", (5, 1), "candidato a torre", radio_vigilancia=30, altura=2)
+v_torre_letal.torre = Torre(altura=2, beta=0.5)
+art_letal = Soldado("artillero")  # daño=100, freq=0.2 -> 20 dps en area
+v_torre_letal.torre.reservar([art_letal])
+v_torre_letal.torre.agregar_soldado(art_letal)
+
+convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
+convoy_muerto.avanzar_tiempo(1.0, [v_torre_letal], alpha=0.0)  # mitad de vig1 (t=2.0)
+assert convoy_muerto.vertice_actual is None and convoy_muerto.arista_actual is not None
+pos_muerte = convoy_muerto.posicion_actual()
+
+res_letal = convoy_muerto.aplicar_ataques_torres([v_torre_letal], dt=5.0)  # 100 dano en area -> mata ambas
+assert len(convoy_muerto.unidades_vivas()) == 0
+assert res_letal["recompensa_total"] == 150
+assert convoy_muerto.llego_a_salida() is False
+
+# Intentar avanzar y atacar despues de morir todas a mitad de arista no hace nada
+tiempo_antes = convoy_muerto.tiempo_transcurrido
+restante_antes = convoy_muerto.tiempo_restante_arista
+assert convoy_muerto.avanzar_tiempo(5.0, [v_torre_letal], alpha=0.0) is False
+assert convoy_muerto.tiempo_transcurrido == tiempo_antes
+assert convoy_muerto.tiempo_restante_arista == restante_antes
+assert convoy_muerto.posicion_actual() == pos_muerte
+assert convoy_muerto.aplicar_ataques_torres([v_torre_letal], dt=5.0) == {
+    "dano_total": 0.0,
+    "eliminadas": [],
+    "recompensa_total": 0,
+}
+print("Test 4 (casos borde: todas muertas mitad arista, alpha=0 vs alpha>0, sin torres): OK")

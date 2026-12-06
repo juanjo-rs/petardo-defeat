@@ -62,4 +62,47 @@ assert p2.disponible == 50
 assert p2.reservado == 300
 assert len(base.soldados_presentes) == 1
 
-print("Test 2 (comprar_soldado con reservar): OK")
+# Confirmar compra directa y verificar invariante contable + resumen()
+p2.confirmar(300)
+resumen = p2.resumen()
+assert resumen == {"disponible": 50, "reservado": 0, "gastado": 300, "total_ingresado": 350}
+assert resumen["disponible"] + resumen["reservado"] + resumen["gastado"] == resumen["total_ingresado"]
+
+# Compra con confirmar=True
+p3 = Presupuesto(600)
+s3 = p3.comprar_soldado("artillero", base=base, confirmar=True)
+assert s3 is not None and s3.costo == 500
+assert p3.disponible == 100 and p3.reservado == 0 and p3.gastado == 500
+
+print("Test 2 (comprar_soldado con reservar/confirmar y resumen): OK")
+
+# 3. Prueba de recompensas al destruir unidades cuadrando con Presupuesto/HUD
+from verticeGM import VerticeGM
+from aristaGM import AristaGM
+from grafoGM import GrafoGM
+from convoyGM import Convoy
+from unidadGM import UnidadEnemiga
+from torre import Torre
+
+e = VerticeGM("E", (1, 1), True, False)
+s = VerticeGM("S", (11, 1), False, True)
+gm = GrafoGM(dirigido=False)
+gm.agregarArista(AristaGM("c1", e, s, True, 10, 2))
+gm.validar_entrada_salida(e, s)
+
+torre_v = VerticeGE("T1", (3, 1), "candidato a torre", radio_vigilancia=25, altura=2)
+torre_v.torre = Torre(altura=2, beta=0.5)
+art = Soldado("artillero")  # daño=100, freq=0.2 -> 20 dps, area
+torre_v.torre.reservar([art])
+torre_v.torre.agregar_soldado(art)
+
+p_combate = Presupuesto(200)
+convoy = Convoy(gm, [UnidadEnemiga("m1", "moto"), UnidadEnemiga("c1", "camion")])  # recompensas: 50 + 100 = 150
+convoy.avanzar_tiempo(1.0, [torre_v], alpha=0.0)
+res_ataque = convoy.aplicar_ataques_torres([torre_v], dt=5.0, presupuesto=p_combate)  # 100 dano en area -> mata ambas
+assert len(res_ataque["eliminadas"]) == 2
+assert res_ataque["recompensa_total"] == 150
+assert p_combate.disponible == 350
+assert p_combate.total_ingresado == 350
+assert p_combate.resumen()["disponible"] + p_combate.resumen()["reservado"] + p_combate.resumen()["gastado"] == 350
+print("Test 3 (recompensas al destruir unidades cuadran con presupuesto): OK")
