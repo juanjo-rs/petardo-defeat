@@ -13,28 +13,30 @@ COLOR_FONDO = (20, 24, 32)
 COLOR_PANEL_BG = (26, 31, 42)
 COLOR_BORDE = (62, 74, 96)
 
-COLOR_GM_ARISTA = (82, 102, 134)
-COLOR_GM_VIGILADA = (72, 168, 194)
-COLOR_GM_RUTA_CONVOY = (255, 145, 55)
+COLOR_GM_ARISTA = (110, 145, 200)
+COLOR_GM_VIGILADA = (60, 210, 230)
+COLOR_GM_RUTA_CONVOY = (255, 160, 40)
 
-COLOR_GE_ARISTA = (66, 120, 88)
-COLOR_GE_MST = (242, 206, 78)
-COLOR_PUENTE_OK = (92, 196, 128)
-COLOR_PUENTE_DANADO = (240, 178, 72)
-COLOR_PUENTE_ROTO = (232, 74, 74)
-COLOR_PREVIA_RUTA = (80, 225, 255)
+COLOR_GE_ARISTA = (90, 170, 110)
+COLOR_GE_MST = (255, 220, 70)
+COLOR_PUENTE_OK = (70, 220, 130)
+COLOR_PUENTE_DANADO = (255, 190, 60)
+COLOR_PUENTE_ROTO = (255, 70, 70)
+COLOR_PREVIA_RUTA = (80, 240, 255)
 
-COLOR_VERTICE_GM = (210, 216, 228)
-COLOR_ENTRADA = (72, 178, 255)
-COLOR_SALIDA = (255, 112, 76)
+COLOR_VERTICE_GM = (230, 235, 245)
+COLOR_ENTRADA = (50, 170, 255)
+COLOR_SALIDA = (255, 90, 55)
 
-COLOR_BASE = (255, 210, 70)
-COLOR_TORRE_ACTIVA = (176, 116, 255)
-COLOR_CANDIDATO_OFF = (92, 98, 112)
-COLOR_HELIPUERTO = (95, 210, 245)
-COLOR_INTERMEDIO_GE = (126, 172, 138)
+COLOR_BASE = (255, 215, 60)
+COLOR_TORRE_ACTIVA = (190, 120, 255)
+COLOR_CANDIDATO_OFF = (110, 115, 130)
+COLOR_HELIPUERTO = (70, 220, 255)
+COLOR_INTERMEDIO_GE = (140, 200, 150)
 
-COLOR_CONVOY = (255, 58, 58)
+COLOR_CONVOY = (255, 45, 45)
+COLOR_CHIP_GM = (40, 70, 120)
+COLOR_CHIP_GE = (35, 90, 55)
 COLOR_SOLDADO_PIE = (95, 235, 135)
 COLOR_SOLDADO_MOTO = (255, 175, 65)
 COLOR_HELI = (105, 215, 255)
@@ -118,6 +120,30 @@ def mundo_a_pantalla(x: float, y: float, bounds, area) -> tuple[int, int]:
 def escala_mundo(bounds, area) -> float:
     """Returns pixels-per-world-unit scale factor."""
     return calcular_transformacion(bounds, area)[3]
+
+
+def offset_perpendicular(p1, p2, pixeles: float = 5.0) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Shifts a segment sideways so overlapping GM/GE edges stay readable."""
+    dx = p2[0] - p1[0]
+    dy = p2[1] - p1[1]
+    dist = math.hypot(dx, dy) or 1.0
+    ox = -dy / dist * pixeles
+    oy = dx / dist * pixeles
+    return (int(p1[0] + ox), int(p1[1] + oy)), (int(p2[0] + ox), int(p2[1] + oy))
+
+
+def dibujar_etiqueta(surface, texto: str, pos, font, color_fg, color_bg=(12, 16, 24), pad: int = 3):
+    """Draws a high-contrast label chip next to a map marker."""
+    import pygame
+
+    img = font.render(texto, True, color_fg)
+    rect = pygame.Rect(pos[0], pos[1], img.get_width() + pad * 2, img.get_height() + pad * 2)
+    fondo = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
+    fondo.fill((*color_bg, 200))
+    surface.blit(fondo, rect.topleft)
+    pygame.draw.rect(surface, (80, 95, 120), rect, 1, border_radius=3)
+    surface.blit(img, (rect.x + pad, rect.y + pad))
+    return rect
 
 
 def dibujar_linea_punteada(surface, color, p1, p2, grosor: int = 2, paso: int = 10):

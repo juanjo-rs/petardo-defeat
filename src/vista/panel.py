@@ -105,6 +105,7 @@ def dibujar_panel_lateral(
     modo_transporte: str,
     cantidad_enviar: int,
     tiempo_previo,
+    texto_guia: str = "",
 ) -> dict:
     """Draws the right-hand command panel and returns clickable button rects."""
     import pygame
@@ -119,6 +120,20 @@ def dibujar_panel_lateral(
     y = BARRA_SUP_ALTO + 10
     pad = 14
     inner_w = PANEL_ANCHO - 2 * pad
+
+    # 0. Coach box (next action in plain Spanish)
+    if texto_guia:
+        lineas_g = envolver_texto(texto_guia, font_chica, inner_w - 12)
+        alto_g = 22 + 15 * len(lineas_g)
+        caja = pygame.Rect(x0 + pad, y, inner_w, alto_g)
+        pygame.draw.rect(screen, (255, 220, 80), caja, border_radius=6)
+        pygame.draw.rect(screen, (60, 45, 0), caja, 2, border_radius=6)
+        screen.blit(font_chica.render("SIGUIENTE PASO", True, (40, 30, 0)), (caja.x + 8, caja.y + 4))
+        yy = caja.y + 20
+        for linea in lineas_g:
+            screen.blit(font_chica.render(linea, True, (25, 20, 0)), (caja.x + 8, yy))
+            yy += 15
+        y += alto_g + 8
 
     # 1. Tactical KPIs
     disp = sim.presupuesto.disponible if sim.presupuesto else 0
@@ -352,11 +367,8 @@ def dibujar_barra_inferior(
     pygame.draw.line(screen, COLOR_BORDE, (0, alto - BARRA_INF_ALTO), (ancho, alto - BARRA_INF_ALTO), 1)
 
     texto = (
-        f"[ESPACIO] Pausa  [+/-] Vel  "
-        f"[T] MST:{'ON' if mostrar_mst else 'off'}  "
-        f"[V] Radios:{'ON' if mostrar_radios else 'off'}  "
-        f"[G] Pesos:{'ON' if mostrar_pesos else 'off'}  "
-        f"[L] Leyenda:{'ON' if mostrar_leyenda else 'off'}  "
-        f"[O] JSON  [M/ESC] Menu"
+        f"[1/2/3] Comprar   [IZQ/DER] Origen/Destino   [D] Enviar   "
+        f"[ESPACIO] Pausa   [I] Ayuda   [R] Reiniciar   "
+        f"[L] Leyenda:{'ON' if mostrar_leyenda else 'off'}"
     )
     screen.blit(font_chica.render(texto, True, (205, 214, 226)), (12, alto - 23))

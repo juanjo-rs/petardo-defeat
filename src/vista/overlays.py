@@ -43,18 +43,18 @@ def dibujar_leyenda(surface, area, font_chica):
     surface.blit(font_chica.render("LEYENDA TACTICA", True, (235, 240, 248)), (x0 + 10, y0 + 7))
 
     items = [
-        ("rect", COLOR_BASE, "Base (GE)"),
-        ("rect", COLOR_TORRE_ACTIVA, "Torre activa + Rv"),
-        ("rect", COLOR_CANDIDATO_OFF, "Candidato inactivo"),
-        ("rect", COLOR_HELIPUERTO, "Helipuerto / Transito"),
-        ("line", COLOR_GE_MST, "Arbol Minimo (T_E)"),
-        ("line", COLOR_PUENTE_OK, "Puente OK / Roto"),
-        ("circle", COLOR_ENTRADA, "Entrada E / Salida S (GM)"),
-        ("line", COLOR_GM_VIGILADA, "Corredor vigilado"),
-        ("line", COLOR_GM_RUTA_CONVOY, "Ruta actual del convoy"),
-        ("pie", COLOR_SOLDADO_PIE, "Soldado a pie (1 ud)"),
-        ("moto", COLOR_SOLDADO_MOTO, "Motocicleta (1-2 uds)"),
-        ("heli", COLOR_HELI, "Helicoptero (hasta 4 uds)"),
+        ("circle", COLOR_ENTRADA, "Circulo: laberinto GM"),
+        ("rect", COLOR_BASE, "Cuadrado: red GE"),
+        ("rect", COLOR_TORRE_ACTIVA, "Torre activa (envia tropas)"),
+        ("rect", COLOR_CANDIDATO_OFF, "Candidato no elegido"),
+        ("rect", COLOR_HELIPUERTO, "Helipuerto"),
+        ("line", COLOR_GM_RUTA_CONVOY, "Naranja grueso: ruta convoy"),
+        ("line", COLOR_GM_VIGILADA, "Cyan: corredor vigilado"),
+        ("line", COLOR_GE_MST, "Amarillo: arbol MST"),
+        ("line", COLOR_PUENTE_OK, "Verde/rojo: puente"),
+        ("pie", COLOR_SOLDADO_PIE, "Pie (1)"),
+        ("moto", COLOR_SOLDADO_MOTO, "Moto (1-2)"),
+        ("heli", COLOR_HELI, "Heli (hasta 4)"),
     ]
 
     y = y0 + 28

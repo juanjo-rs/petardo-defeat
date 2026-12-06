@@ -16,6 +16,7 @@ ROOT = SRC.parent
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from vista.guia import texto_guia
 from vista.mapa import dibujar_sim, obtener_vertice_ge_en_pos
 from vista.panel import (
     dibujar_barra_inferior,
@@ -198,60 +199,36 @@ def pantalla_selector(screen, font, font_titulo, font_chica, mensaje_error: str 
 
 
 def pantalla_instrucciones(screen, font, font_titulo, font_chica) -> bool:
-    """Muestra las reglas y controles antes de jugar; I permite abrirla de nuevo."""
+    """Short 3-step tutorial before playing; [I] opens it again in-game."""
     import pygame
 
     clock = pygame.time.Clock()
     ancho, alto = screen.get_size()
-    boton_continuar = pygame.Rect(ancho // 2 - 150, alto - 66, 300, 42)
+    boton_continuar = pygame.Rect(ancho // 2 - 160, alto - 70, 320, 46)
 
-    secciones = [
+    pasos = [
         (
-            pygame.Rect(38, 112, 600, 205),
-            "OBJETIVO Y PREPARACION",
+            "1. OBJETIVO",
             [
-                "Defiende el convoy y evita que sea destruido antes de llegar a la salida.",
-                "Durante la planificacion revisa los grafos, las rutas y los puntos estrategicos.",
-                "Al iniciar el combate podras reclutar tropas y desplegarlas por el mapa GE.",
-                "Administra el presupuesto: comprar tropas y usar helicopteros tiene un costo.",
+                "Eres la defensa. El convoy ROJO avanza por el laberinto (circulos).",
+                "Si llega a SALIDA, pierdes. Si lo destruyes o aguantas el tiempo, ganas.",
+                "Tus tropas se mueven por la red de CUADRADOS (base, torres, helipuertos).",
             ],
         ),
         (
-            pygame.Rect(662, 112, 620, 205),
-            "SELECCION Y DESPLIEGUE",
+            "2. PREPARAR DEFENSA (el combate empieza en PAUSA)",
             [
-                "1. Clic IZQUIERDO sobre el vertice de origen (donde estan tus tropas).",
-                "2. Clic DERECHO sobre el vertice de destino (por ejemplo, una torre).",
-                "3. Elige el transporte y la cantidad; pulsa D o el boton ENVIAR.",
-                "Puedes enviar tropas desde la base o desde otra ubicacion con soldados.",
-                "Cada torre admite como maximo 3 soldados.",
+                "Tecla 1 / 2 / 3 = comprar soldados (aparecen en la BASE amarilla).",
+                "Clic IZQUIERDO = origen (BASE). Clic DERECHO = destino (TORRE morada).",
+                "Pulsa D o el boton ENVIAR para mandarlos. Maximo 3 soldados por torre.",
             ],
         ),
         (
-            pygame.Rect(38, 337, 600, 250),
-            "CONTROLES DE JUEGO",
+            "3. COMBATIR",
             [
-                "1 / 2 / 3   Comprar infanteria / francotirador / artillero.",
-                "A / S / H   Transporte a pie / moto / helicoptero.",
-                "D           Enviar las tropas seleccionadas.",
-                "ESPACIO     Pausar o reanudar el combate.",
-                "+ / -       Aumentar o disminuir la velocidad.",
-                "T / V       Mostrar u ocultar MST / radios de alcance.",
-                "G / L       Mostrar u ocultar pesos / leyenda.",
-                "I           Volver a consultar estas instrucciones.",
-            ],
-        ),
-        (
-            pygame.Rect(662, 337, 620, 250),
-            "RECOMENDACIONES",
-            [
-                "Comprueba el origen: solo puedes enviar soldados disponibles alli.",
-                "Si una torre ya tiene 3 soldados, selecciona otra torre como destino.",
-                "El transporte terrestre necesita una ruta habilitada en el grafo GE.",
-                "El helicoptero requiere uno disponible en el origen y usos restantes.",
-                "Observa los puentes: pueden colapsar y necesitar reconstruccion.",
-                "ENTER completa la animacion de planificacion; ENTER otra vez inicia combate.",
-                "R reinicia el escenario; M o ESC vuelve al selector; O carga otro JSON.",
+                "ESPACIO = reanudar / pausar el tiempo.",
+                "Con tropas en torre, ellas disparan solas al convoy cuando pasa cerca.",
+                "I = esta ayuda. R = reiniciar. +/- = velocidad.",
             ],
         ),
     ]
@@ -269,34 +246,39 @@ def pantalla_instrucciones(screen, font, font_titulo, font_chica) -> bool:
                 if boton_continuar.collidepoint(event.pos):
                     return True
 
-        screen.fill((20, 25, 34))
-        titulo = font_titulo.render("COMANDANTE P. TARDO - INSTRUCCIONES", True, (240, 244, 250))
-        screen.blit(titulo, (38, 28))
-        subtitulo = font_chica.render(
-            "Lee esta guia antes de jugar. Puedes abrirla de nuevo pulsando [I] durante la partida.",
-            True,
-            (170, 185, 204),
+        screen.fill((18, 22, 30))
+        screen.blit(font_titulo.render("COMO JUGAR (3 pasos)", True, (255, 230, 120)), (48, 36))
+        screen.blit(
+            font_chica.render(
+                "Durante la partida la caja amarilla te dice el siguiente paso.",
+                True,
+                (180, 190, 210),
+            ),
+            (50, 78),
         )
-        screen.blit(subtitulo, (40, 72))
 
-        for rect, encabezado, lineas in secciones:
-            pygame.draw.rect(screen, (32, 40, 54), rect, border_radius=10)
-            pygame.draw.rect(screen, (76, 104, 140), rect, 2, border_radius=10)
-            screen.blit(font.render(encabezado, True, (130, 190, 245)), (rect.x + 18, rect.y + 14))
-            y = rect.y + 48
+        y = 120
+        for titulo_paso, lineas in pasos:
+            caja = pygame.Rect(48, y, ancho - 96, 120)
+            pygame.draw.rect(screen, (32, 40, 54), caja, border_radius=10)
+            pygame.draw.rect(screen, (255, 200, 70), caja, 2, border_radius=10)
+            screen.blit(font.render(titulo_paso, True, (255, 210, 90)), (caja.x + 20, caja.y + 14))
+            yy = caja.y + 48
             for linea in lineas:
-                for fragmento in envolver_texto(linea, font_chica, rect.width - 36):
-                    screen.blit(font_chica.render(fragmento, True, (225, 231, 240)), (rect.x + 18, y))
-                    y += 21
-                y += 3
+                screen.blit(font_chica.render(linea, True, (230, 235, 245)), (caja.x + 20, yy))
+                yy += 20
+            y += 132
 
-        color = (42, 112, 83)
-        pygame.draw.rect(screen, color, boton_continuar, border_radius=8)
-        pygame.draw.rect(screen, (110, 205, 160), boton_continuar, 2, border_radius=8)
-        texto = font.render("ENTENDIDO, COMENZAR", True, (250, 250, 250))
-        screen.blit(texto, texto.get_rect(center=boton_continuar.center))
+        dibujar_boton(
+            screen,
+            boton_continuar,
+            "ENTENDIDO - EMPEZAR [ENTER]",
+            font_chica,
+            color_base=(40, 128, 82),
+        )
         pygame.display.flip()
         clock.tick(30)
+
 
 def _max_por_modo(modo: str) -> int:
     if modo == "pie":
@@ -366,7 +348,7 @@ def main(ruta_escenario: str | None = None):
         mostrar_mst = True
         mostrar_radios = True
         mostrar_pesos = False
-        mostrar_leyenda = True
+        mostrar_leyenda = False  # coach banner is enough; press L if needed
 
         origen_sel = sim.grafo_ge.base
         destino_sel = sim.grafo_ge.torres[0] if sim.grafo_ge.torres else None
@@ -388,14 +370,15 @@ def main(ruta_escenario: str | None = None):
             alerta_ttl = duracion
 
         def iniciar_combate():
-            nonlocal fase, mostrar_mst
+            nonlocal fase, mostrar_mst, pausado
             animador.completar()
             fase = "COMBATE"
             mostrar_mst = False
+            pausado = True  # give the player time to buy/deploy before the convoy moves
             lanzar_alerta(
-                "Combate iniciado. Compra tropas [1/2/3] y envialas con [D] (clic izq origen, clic der destino).",
+                "PAUSADO: compra con 1/2/3, envia a torres (clic izq BASE, clic der TORRE, D). Luego ESPACIO.",
                 "ok",
-                5.0,
+                7.0,
             )
 
         def ejecutar_compra(tipo: str):
@@ -604,6 +587,7 @@ def main(ruta_escenario: str | None = None):
                         lanzar_alerta(f"TRANSPORTE AEREO: {msg}", "warning", 4.5)
 
             ruta_previa, tiempo_previo = _previsualizar_ruta(sim, origen_sel, destino_sel, modo_transporte)
+            guia = texto_guia(sim, fase, pausado, origen_sel, destino_sel)
 
             dibujar_sim(
                 screen,
@@ -623,6 +607,8 @@ def main(ruta_escenario: str | None = None):
                 estado_anim=estado_anim,
                 alerta_texto=banner_txt,
                 alerta_nivel=banner_lvl,
+                texto_guia=guia,
+                pausado=pausado,
             )
             botones_sup = dibujar_barra_superior(
                 screen,
@@ -645,6 +631,7 @@ def main(ruta_escenario: str | None = None):
                 modo_transporte,
                 cantidad_enviar,
                 tiempo_previo,
+                texto_guia=guia,
             )
             dibujar_barra_inferior(
                 screen,

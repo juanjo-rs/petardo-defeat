@@ -15,6 +15,8 @@ from vista.planificacion_anim import extraer_aristas_mst_ordenadas
 from vista.tema import (
     COLOR_BASE,
     COLOR_CANDIDATO_OFF,
+    COLOR_CHIP_GE,
+    COLOR_CHIP_GM,
     COLOR_CONVOY,
     COLOR_ENTRADA,
     COLOR_FONDO,
@@ -39,9 +41,11 @@ from vista.tema import (
     COLOR_VERTICE_GM,
     bounds_combinados,
     calcular_offsets_etiquetas,
+    dibujar_etiqueta,
     dibujar_linea_punteada,
     escala_mundo,
     mundo_a_pantalla,
+    offset_perpendicular,
 )
 
 ALCANCE_BASE_UNIDAD = {"infanteria": 5.0, "francotirador": 20.0, "artillero": 15.0}
@@ -228,9 +232,12 @@ def dibujar_sim(
     estado_anim: dict | None = None,
     alerta_texto: str = "",
     alerta_nivel: str = "info",
+    texto_guia: str = "",
+    pausado: bool = False,
 ):
     """Draws the complete dual-graph simulation, overlays, tooltips, and banners."""
     import pygame
+    from vista.guia import dibujar_caja_guia
 
     if font_chica is None:
         font_chica = font
@@ -277,11 +284,12 @@ def dibujar_sim(
         p2 = mundo_a_pantalla(*arista.vertice_fin.coordenadas, bounds, area)
         par = tuple(sorted((str(arista.vertice_inicio.id), str(arista.vertice_fin.id))))
         if par in aristas_convoy:
-            color, grosor = COLOR_GM_RUTA_CONVOY, 5
+            color, grosor = COLOR_GM_RUTA_CONVOY, 7
         elif arista.id in corredores_vigilados:
-            color, grosor = COLOR_GM_VIGILADA, 4
+            color, grosor = COLOR_GM_VIGILADA, 5
         else:
-            color, grosor = COLOR_GM_ARISTA, 3
+            color, grosor = COLOR_GM_ARISTA, 4
+        pygame.draw.line(surface, (12, 16, 24), p1, p2, grosor + 2)
         pygame.draw.line(surface, color, p1, p2, grosor)
 
         if mostrar_pesos:
@@ -303,23 +311,25 @@ def dibujar_sim(
     for arista in sim.grafo_ge.obtener_aristas():
         p1 = mundo_a_pantalla(*arista.vertice_inicio.coordenadas, bounds, area)
         p2 = mundo_a_pantalla(*arista.vertice_fin.coordenadas, bounds, area)
+        # Shift GE edges so they do not sit exactly on GM corridors
+        p1, p2 = offset_perpendicular(p1, p2, 6.0)
         par = tuple(sorted((str(arista.vertice_inicio.id), str(arista.vertice_fin.id))))
         es_puente = getattr(arista, "es_puente", False)
         habilitado = getattr(arista, "habilitado", True)
 
         if not habilitado:
-            dibujar_linea_punteada(surface, COLOR_PUENTE_ROTO, p1, p2, grosor=3, paso=8)
+            dibujar_linea_punteada(surface, COLOR_PUENTE_ROTO, p1, p2, grosor=4, paso=8)
         else:
             if es_puente:
                 desgastado = arista.resistencia_actual < arista.resistencia_max
                 color = COLOR_PUENTE_DANADO if desgastado else COLOR_PUENTE_OK
-                grosor = 4
+                grosor = 5
             else:
-                color, grosor = COLOR_GE_ARISTA, 2
-            pygame.draw.line(surface, color, p1, p2, grosor)
+                color, grosor = COLOR_GE_ARISTA, 3
+            dibujar_linea_punteada(surface, color, p1, p2, grosor=grosor, paso=14)
 
         if par in pares_mst:
-            pygame.draw.line(surface, COLOR_GE_MST, p1, p2, 3)
+            pygame.draw.line(surface, COLOR_GE_MST, p1, p2, 4)
 
         if es_puente:
             mx, my = (p1[0] + p2[0]) // 2, (p1[1] + p2[1]) // 2
@@ -352,20 +362,26 @@ def dibujar_sim(
                 p2 = mundo_a_pantalla(*v.coordenadas, bounds, area)
                 pygame.draw.line(surface, COLOR_PREVIA_RUTA, p1, p2, 3)
 
-    # 5. Lower graph GM vertices
+    # 5. Lower graph GM vertices (circles = laberinto)
     for v in sim.grafo_gm.vertices:
         pos = mundo_a_pantalla(*v.coordenadas, bounds, area)
-        color = COLOR_VERTICE_GM
-        if getattr(v, "es_entrada", False):
-            color = COLOR_ENTRADA
-        if getattr(v, "es_salida", False):
-            color = COLOR_SALIDA
-        pygame.draw.circle(surface, color, pos, 7)
-        pygame.draw.circle(surface, (20, 24, 32), pos, 7, 1)
-        ox, oy = offsets.get(f"gm:{v.id}", (10, -12))
-        surface.blit(font_chica.render(str(v.id), True, COLOR_TEXTO_SUAVE), (pos[0] + ox, pos[1] + oy))
+        es_e = getattr(v, "es_entrada", False)
+        es_s = getattr(v, "es_salida", False)
+        color = COLOR_ENTRADA if es_e else (COLOR_SALIDA if es_s else COLOR_VERTICE_GM)
+        radio = 11 if (es_e or es_s) else 8
+        pygame.draw.circle(surface, (10, 12, 18), pos, radio + 2)
+        pygame.draw.circle(surface, color, pos, radio)
+        pygame.draw.circle(surface, (255, 255, 255), pos, radio, 2)
+        ox, oy = offsets.get(f"gm:{v.id}", (12, -14))
+        if es_e:
+            texto = f"{v.id} ENTRADA"
+        elif es_s:
+            texto = f"{v.id} SALIDA"
+        else:
+            texto = f"{v.id} (laberinto)"
+        dibujar_etiqueta(surface, texto, (pos[0] + ox, pos[1] + oy), font_chica, COLOR_TEXTO, COLOR_CHIP_GM)
 
-    # 6. Upper graph GE vertices
+    # 6. Upper graph GE vertices (squares = red elevada)
     ids_torres_visibles = {tv.id: i + 1 for i, tv in enumerate(torres_a_dibujar)}
     for v in sim.grafo_ge.vertices:
         pos = mundo_a_pantalla(*v.coordenadas, bounds, area)
@@ -374,42 +390,52 @@ def dibujar_sim(
         es_torre_activa = orden_torre is not None and getattr(v, "torre", None) is not None
 
         if tipo == "base":
-            color, tam = COLOR_BASE, 9
+            color, tam = COLOR_BASE, 12
+            rol = "BASE"
         elif es_torre_activa:
-            color, tam = COLOR_TORRE_ACTIVA, 9
+            color, tam = COLOR_TORRE_ACTIVA, 12
+            rol = f"TORRE #{orden_torre}"
         elif "helipuerto" in tipo:
-            color, tam = COLOR_HELIPUERTO, 7
+            color, tam = COLOR_HELIPUERTO, 10
+            rol = "HELIPUERTO"
         elif "candidato" in tipo:
-            color, tam = COLOR_CANDIDATO_OFF, 6
+            color, tam = COLOR_CANDIDATO_OFF, 8
+            rol = "candidato"
         else:
-            color, tam = COLOR_INTERMEDIO_GE, 6
+            color, tam = COLOR_INTERMEDIO_GE, 8
+            rol = "transito"
 
         rect = pygame.Rect(pos[0] - tam, pos[1] - tam, tam * 2, tam * 2)
+        pygame.draw.rect(surface, (10, 12, 18), rect.inflate(4, 4), border_radius=4)
         pygame.draw.rect(surface, color, rect, border_radius=3)
-        pygame.draw.rect(surface, (15, 18, 24), rect, 1, border_radius=3)
+        pygame.draw.rect(surface, (255, 255, 255), rect, 2, border_radius=3)
+        if es_torre_activa:
+            pygame.draw.polygon(
+                surface,
+                (255, 255, 255),
+                [(pos[0], pos[1] - tam - 8), (pos[0] - 5, pos[1] - tam), (pos[0] + 5, pos[1] - tam)],
+            )
 
         if not en_anim:
             if v is origen_sel:
-                pygame.draw.circle(surface, COLOR_PREVIA_RUTA, pos, tam + 6, 2)
+                pygame.draw.circle(surface, COLOR_PREVIA_RUTA, pos, tam + 8, 3)
             if v is destino_sel:
-                pygame.draw.circle(surface, COLOR_SOLDADO_PIE, pos, tam + 9, 2)
+                pygame.draw.circle(surface, COLOR_SOLDADO_PIE, pos, tam + 12, 3)
 
-        etiqueta = str(v.id)
         if es_torre_activa:
             t = v.torre
             cap = len(t.soldados) + t.reservas + t.cupos_libres()
             extra = f"+{t.reservas}r" if t.reservas > 0 else ""
-            etiqueta = f"#{orden_torre} {v.id} [{len(t.soldados)}{extra}/{cap}]"
+            etiqueta = f"{rol} {v.id} [{len(t.soldados)}{extra}/{cap}]"
         elif tipo == "base":
             n_base = len([s for s in getattr(v, "soldados_presentes", []) if not getattr(s, "en_transito", False)])
-            etiqueta += f" ({n_base})"
+            etiqueta = f"{rol} {v.id} ({n_base} soldados)"
         else:
             n_pres = len([s for s in getattr(v, "soldados_presentes", []) if not getattr(s, "en_transito", False)])
-            if n_pres > 0:
-                etiqueta += f" ({n_pres})"
+            etiqueta = f"{rol} {v.id}" + (f" ({n_pres})" if n_pres else "")
 
-        ox, oy = offsets.get(f"ge:{v.id}", (12, -8))
-        surface.blit(font_chica.render(etiqueta, True, COLOR_TEXTO), (pos[0] + ox, pos[1] + oy))
+        ox, oy = offsets.get(f"ge:{v.id}", (14, -10))
+        dibujar_etiqueta(surface, etiqueta, (pos[0] + ox, pos[1] + oy), font_chica, COLOR_TEXTO, COLOR_CHIP_GE)
 
     # 7. Moving troops, helicopters, attack tracers, and enemy convoy
     _dibujar_desplazamientos(surface, sim, bounds, area, font_chica)
@@ -427,17 +453,52 @@ def dibujar_sim(
     vivas = sim.convoy.unidades_vivas()
     if coords is not None and len(vivas) > 0:
         pos = mundo_a_pantalla(coords[0], coords[1], bounds, area)
-        pygame.draw.circle(surface, COLOR_CONVOY, pos, 11)
-        pygame.draw.circle(surface, (255, 220, 220), pos, 11, 2)
+        pygame.draw.circle(surface, (20, 8, 8), pos, 16)
+        pygame.draw.circle(surface, COLOR_CONVOY, pos, 14)
+        pygame.draw.circle(surface, (255, 240, 240), pos, 14, 3)
+        # Direction hint toward exit if possible
+        punta = (pos[0] + 18, pos[1])
+        pygame.draw.polygon(
+            surface,
+            COLOR_CONVOY,
+            [(punta[0], punta[1]), (pos[0] + 6, pos[1] - 7), (pos[0] + 6, pos[1] + 7)],
+        )
 
         hp_actual = sum(max(0.0, u.resistencia_actual) for u in vivas)
         hp_max = sum(u.resistencia_max for u in sim.convoy.unidades) or 1.0
         ratio = max(0.0, min(1.0, hp_actual / hp_max))
-        bar_w = 44
-        bx, by = pos[0] - bar_w // 2, pos[1] - 22
-        pygame.draw.rect(surface, (40, 20, 20), (bx, by, bar_w, 6))
-        pygame.draw.rect(surface, (255, 85, 85), (bx, by, int(bar_w * ratio), 6))
-        surface.blit(font_chica.render(f"x{len(vivas)}", True, (255, 220, 220)), (pos[0] + 13, pos[1] - 8))
+        bar_w = 56
+        bx, by = pos[0] - bar_w // 2, pos[1] - 28
+        pygame.draw.rect(surface, (40, 20, 20), (bx, by, bar_w, 8), border_radius=2)
+        pygame.draw.rect(surface, (255, 85, 85), (bx, by, int(bar_w * ratio), 8), border_radius=2)
+        dibujar_etiqueta(
+            surface,
+            f"CONVOY x{len(vivas)}",
+            (pos[0] + 16, pos[1] - 8),
+            font_chica,
+            (255, 230, 230),
+            (90, 20, 20),
+        )
+
+    # Layer chips: always visible so GM vs GE is obvious
+    dibujar_etiqueta(
+        surface,
+        "CIRCULOS = laberinto GM (enemigo)",
+        (area[0] + 12, area[1] + 10),
+        font_chica,
+        COLOR_TEXTO,
+        COLOR_CHIP_GM,
+    )
+    dibujar_etiqueta(
+        surface,
+        "CUADRADOS = red elevada GE (tus tropas)",
+        (area[0] + 12, area[1] + 34),
+        font_chica,
+        COLOR_TEXTO,
+        COLOR_CHIP_GE,
+    )
+    if texto_guia:
+        dibujar_caja_guia(surface, area, font, font_chica, texto_guia)
 
     # 8. Legend, top alert banner, hover tooltip, and game-over modal
     if mostrar_leyenda:
