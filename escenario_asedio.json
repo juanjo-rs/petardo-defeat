@@ -1,0 +1,423 @@
+{
+  "presupuesto_inicial": 850,
+  "k_torres": 3,
+  "alpha": 0.48,
+  "beta": 0.12,
+  "d0": 16.0,
+  "tiempo_max": 220,
+  "gm": {
+    "entrada": "E",
+    "salida": "S",
+    "vertices": [
+      {
+        "id": "E",
+        "x": 1.0,
+        "y": 6.0,
+        "es_entrada": true,
+        "es_salida": false
+      },
+      {
+        "id": "A",
+        "x": 4.5,
+        "y": 2.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "B",
+        "x": 4.5,
+        "y": 6.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "C",
+        "x": 4.5,
+        "y": 10.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "D",
+        "x": 9.0,
+        "y": 3.5,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "F",
+        "x": 9.0,
+        "y": 8.5,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "G",
+        "x": 13.5,
+        "y": 2.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "H",
+        "x": 13.5,
+        "y": 6.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "I",
+        "x": 13.5,
+        "y": 10.0,
+        "es_entrada": false,
+        "es_salida": false
+      },
+      {
+        "id": "S",
+        "x": 18.0,
+        "y": 6.0,
+        "es_entrada": false,
+        "es_salida": true
+      }
+    ],
+    "aristas": [
+      {
+        "id": "ea",
+        "inicio": "E",
+        "fin": "A",
+        "longitud": 24,
+        "velocidad": 1.9
+      },
+      {
+        "id": "eb",
+        "inicio": "E",
+        "fin": "B",
+        "longitud": 22,
+        "velocidad": 2.0
+      },
+      {
+        "id": "ec",
+        "inicio": "E",
+        "fin": "C",
+        "longitud": 24,
+        "velocidad": 1.9
+      },
+      {
+        "id": "ad",
+        "inicio": "A",
+        "fin": "D",
+        "longitud": 22,
+        "velocidad": 1.9
+      },
+      {
+        "id": "bd",
+        "inicio": "B",
+        "fin": "D",
+        "longitud": 20,
+        "velocidad": 2.0
+      },
+      {
+        "id": "bf",
+        "inicio": "B",
+        "fin": "F",
+        "longitud": 20,
+        "velocidad": 2.0
+      },
+      {
+        "id": "cf",
+        "inicio": "C",
+        "fin": "F",
+        "longitud": 22,
+        "velocidad": 1.9
+      },
+      {
+        "id": "dg",
+        "inicio": "D",
+        "fin": "G",
+        "longitud": 22,
+        "velocidad": 1.9
+      },
+      {
+        "id": "dh",
+        "inicio": "D",
+        "fin": "H",
+        "longitud": 20,
+        "velocidad": 2.0
+      },
+      {
+        "id": "fh",
+        "inicio": "F",
+        "fin": "H",
+        "longitud": 20,
+        "velocidad": 2.0
+      },
+      {
+        "id": "fi",
+        "inicio": "F",
+        "fin": "I",
+        "longitud": 22,
+        "velocidad": 1.9
+      },
+      {
+        "id": "gs",
+        "inicio": "G",
+        "fin": "S",
+        "longitud": 24,
+        "velocidad": 2.0
+      },
+      {
+        "id": "hs",
+        "inicio": "H",
+        "fin": "S",
+        "longitud": 22,
+        "velocidad": 2.1
+      },
+      {
+        "id": "is",
+        "inicio": "I",
+        "fin": "S",
+        "longitud": 24,
+        "velocidad": 2.0
+      },
+      {
+        "id": "gi",
+        "inicio": "G",
+        "fin": "I",
+        "longitud": 30,
+        "velocidad": 1.7
+      }
+    ]
+  },
+  "ge": {
+    "base": "BASE",
+    "personal_disponible": 4,
+    "vertices": [
+      {
+        "id": "BASE",
+        "x": 2.0,
+        "y": 6.0,
+        "tipo": "base",
+        "radio_vigilancia": 0,
+        "altura": 0
+      },
+      {
+        "id": "TR",
+        "x": 5.0,
+        "y": 6.0,
+        "tipo": "transito",
+        "radio_vigilancia": 0,
+        "altura": 0
+      },
+      {
+        "id": "HP1",
+        "x": 3.0,
+        "y": 1.5,
+        "tipo": "helipuerto",
+        "radio_vigilancia": 0,
+        "altura": 0
+      },
+      {
+        "id": "HP2",
+        "x": 16.0,
+        "y": 10.5,
+        "tipo": "helipuerto",
+        "radio_vigilancia": 0,
+        "altura": 0
+      },
+      {
+        "id": "T_A",
+        "x": 4.5,
+        "y": 2.5,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.2,
+        "altura": 1.5
+      },
+      {
+        "id": "T_B",
+        "x": 4.5,
+        "y": 6.0,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.4,
+        "altura": 2
+      },
+      {
+        "id": "T_C",
+        "x": 4.5,
+        "y": 9.5,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.2,
+        "altura": 1.5
+      },
+      {
+        "id": "T_D",
+        "x": 9.0,
+        "y": 3.5,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.6,
+        "altura": 2
+      },
+      {
+        "id": "T_F",
+        "x": 9.0,
+        "y": 8.5,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.6,
+        "altura": 2
+      },
+      {
+        "id": "T_H",
+        "x": 13.5,
+        "y": 6.0,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.8,
+        "altura": 2.5
+      },
+      {
+        "id": "T_S",
+        "x": 16.5,
+        "y": 6.0,
+        "tipo": "candidato a torre",
+        "radio_vigilancia": 3.5,
+        "altura": 2
+      }
+    ],
+    "aristas": [
+      {
+        "id": "x1",
+        "inicio": "BASE",
+        "fin": "TR",
+        "tiempo_pie": 4.0,
+        "tiempo_moto": 2.0
+      },
+      {
+        "id": "x2",
+        "inicio": "BASE",
+        "fin": "HP1",
+        "tiempo_pie": 4.5,
+        "tiempo_moto": 2.2
+      },
+      {
+        "id": "x3",
+        "inicio": "TR",
+        "fin": "T_A",
+        "tiempo_pie": 4.0,
+        "tiempo_moto": 2.0
+      },
+      {
+        "id": "x4",
+        "inicio": "TR",
+        "fin": "T_B",
+        "tiempo_pie": 3.0,
+        "tiempo_moto": 1.5
+      },
+      {
+        "id": "x5",
+        "inicio": "TR",
+        "fin": "T_C",
+        "tiempo_pie": 4.0,
+        "tiempo_moto": 2.0
+      },
+      {
+        "id": "x6",
+        "inicio": "HP1",
+        "fin": "T_A",
+        "tiempo_pie": 3.0,
+        "tiempo_moto": 1.5
+      },
+      {
+        "id": "x7",
+        "inicio": "T_A",
+        "fin": "T_D",
+        "tiempo_pie": 5.0,
+        "tiempo_moto": 2.4,
+        "es_puente": true,
+        "resistencia_max": 2,
+        "resistencia_actual": 2,
+        "tiempo_reconstruccion": 16,
+        "personas_reconstruccion": 2
+      },
+      {
+        "id": "x8",
+        "inicio": "T_B",
+        "fin": "T_D",
+        "tiempo_pie": 4.5,
+        "tiempo_moto": 2.2
+      },
+      {
+        "id": "x9",
+        "inicio": "T_B",
+        "fin": "T_F",
+        "tiempo_pie": 4.5,
+        "tiempo_moto": 2.2
+      },
+      {
+        "id": "x10",
+        "inicio": "T_C",
+        "fin": "T_F",
+        "tiempo_pie": 5.0,
+        "tiempo_moto": 2.4,
+        "es_puente": true,
+        "resistencia_max": 2,
+        "resistencia_actual": 2,
+        "tiempo_reconstruccion": 16,
+        "personas_reconstruccion": 2
+      },
+      {
+        "id": "x11",
+        "inicio": "T_D",
+        "fin": "T_H",
+        "tiempo_pie": 5.0,
+        "tiempo_moto": 2.4
+      },
+      {
+        "id": "x12",
+        "inicio": "T_F",
+        "fin": "T_H",
+        "tiempo_pie": 5.0,
+        "tiempo_moto": 2.4
+      },
+      {
+        "id": "x13",
+        "inicio": "T_H",
+        "fin": "T_S",
+        "tiempo_pie": 4.0,
+        "tiempo_moto": 2.0
+      },
+      {
+        "id": "x14",
+        "inicio": "T_F",
+        "fin": "HP2",
+        "tiempo_pie": 5.5,
+        "tiempo_moto": 2.6
+      },
+      {
+        "id": "x15",
+        "inicio": "HP2",
+        "fin": "T_S",
+        "tiempo_pie": 4.0,
+        "tiempo_moto": 2.0
+      }
+    ]
+  },
+  "convoy": {
+    "tanque": 6,
+    "camion": 7,
+    "soldado_robot": 5
+  },
+  "helicopteros": [
+    {
+      "id": "heli_comando",
+      "velocidad": 9.0,
+      "costo": 120,
+      "usos_maximos": 2,
+      "vertice_inicial": "BASE"
+    },
+    {
+      "id": "heli_flanco",
+      "velocidad": 8.0,
+      "costo": 200,
+      "usos_maximos": 1,
+      "vertice_inicial": "HP2"
+    }
+  ]
+}
