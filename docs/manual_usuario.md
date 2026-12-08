@@ -19,7 +19,7 @@ python -m vista.main
 
 ## 2. Cargar un escenario
 
-- En el menú elige `escenario_minimo.json` o `escenario_demo.json`.
+- En el menú elige un JSON (`escenario_tutorial`, `minimo`, `demo`, `emboscada`, `asedio`, etc.).
 - O pulsa **O** / el botón de subir JSON para abrir un archivo desde el PC.
 - El juego **valida** el JSON; si hay error, verás un mensaje y volverás al selector.
 
