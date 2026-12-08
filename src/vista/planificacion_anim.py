@@ -14,6 +14,7 @@ def extraer_aristas_mst_ordenadas(grafo_ge) -> list[tuple[str, str]]:
         return []
 
     def _agregar(u: str, v: str):
+        """Add an MST edge pair while animating planning."""
         if u != v:
             ady.setdefault(u, set()).add(v)
             ady.setdefault(v, set()).add(u)
@@ -79,6 +80,7 @@ class AnimadorPlanificacion:
     """Controls progressive reveal of T_E edges and selected towers during PLANIFICACION."""
 
     def __init__(self, sim):
+        """Prepare MST/tower planning animation state."""
         self.aristas_mst = extraer_aristas_mst_ordenadas(sim.grafo_ge)
         self.torres = list(getattr(sim.grafo_ge, "torres", []))
         self.aristas_gm = list(sim.grafo_gm.obtener_aristas())

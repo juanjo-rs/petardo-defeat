@@ -4,7 +4,10 @@ from modelos.vertice import Vertice
 
 
 class VerticeGM(Vertice):
+    """Maze (GM) vertex that may be marked as entry and/or exit."""
+
     def __init__(self, id, coordenadas, es_entrada: bool, es_salida: bool):
+        """Create a GM vertex with entry/exit flags."""
         if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
             raise ValueError("id de vertice debe ser texto o entero no vacio")
         if not isinstance(coordenadas, (tuple, list)) or len(coordenadas) != 2:

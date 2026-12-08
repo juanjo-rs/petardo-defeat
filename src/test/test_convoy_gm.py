@@ -8,7 +8,7 @@ from modelos.ge.verticeGE import VerticeGE
 from modelos.ge.torre import Torre
 from modelos.ge.soldado import Soldado
 
-# 1. Prueba basica existente (completar_tramo)
+# 1. Basic corridor completion
 e = VerticeGM("E", (0, 0), True, False)
 m = VerticeGM("M", (5, 0), False, False)
 s = VerticeGM("S", (10, 0), False, True)
@@ -37,7 +37,7 @@ assert convoy.llego_a_salida()
 assert convoy.vertice_actual == s
 print("Test 1 (basico completar_tramo): OK")
 
-# 2. Prueba de peligro real + preferencia de ruta menos castigada (alpha > 0)
+# 2. Real danger and preference for the less punished route (alpha > 0)
 e2 = VerticeGM("E", (0, 0), True, False)
 a2 = VerticeGM("A", (5, 0), False, False)
 b2 = VerticeGM("B", (5, 50), False, False)
@@ -57,7 +57,7 @@ g2.agregarArista(c_seg1)
 g2.agregarArista(c_seg2)
 assert g2.validar_entrada_salida(e2, s2)
 
-# Torre cerca de (5, 0) con francotirador (daño=50, frecuencia=0.5, alcance_base=20)
+# Tower near (5, 0) with sniper (damage=50, frequency=0.5, base_range=20)
 v_torre = VerticeGE("T1", (5, 2), "candidato a torre", radio_vigilancia=25, altura=1)
 v_torre.torre = Torre(altura=1, beta=0.1)
 franco = Soldado("francotirador")
@@ -81,7 +81,7 @@ rutas_con_miedo = g2.dijkstra_rutas(e2, s2)
 assert [v.id for v in rutas_con_miedo[0]] == ["E", "B", "S"]
 print("Test 2 (peligro real + ruta menos castigada con alpha > 0): OK")
 
-# 3. Prueba de avanzar_tiempo(dt) + combate (torres disparan segun alcance)
+# 3. avanzar_tiempo(dt) + combat (towers fire according to range)
 convoy3 = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot"), UnidadEnemiga("u2", "camion")])
 convoy3.recalcular_pesos([v_torre], alpha=0.0)  # ira por E -> A -> S (donde esta T1)
 
@@ -101,8 +101,8 @@ assert total_dano > 0
 assert any(u.id == "u1" and not u.viva for u in convoy3.unidades), "La moto (50 HP) debio morir bajo fuego"
 print("Test 3 (avanzar_tiempo + ataque torres): OK")
 
-# 4. Casos borde del convoy:
-# 4a. Decision directa de interseccion: alpha=0 toma vig1, alpha>0 toma seg1
+# 4. Convoy edge cases:
+# 4a. Direct intersection choice: alpha=0 takes vig1, alpha>0 takes seg1
 convoy_a0 = Convoy(g2, [UnidadEnemiga("u1", "camion")])
 convoy_a0.tomar_decision_interseccion([v_torre], alpha=0.0)
 assert convoy_a0.arista_actual.id == "vig1"
@@ -111,7 +111,7 @@ convoy_a1 = Convoy(g2, [UnidadEnemiga("u1", "camion")])
 convoy_a1.tomar_decision_interseccion([v_torre], alpha=1.0)
 assert convoy_a1.arista_actual.id == "seg1"
 
-# 4b. Sin torres (incluso con alpha > 0): peso_dinamico == tiempo_recorrido, sin ataques
+# 4b. No towers (even with alpha > 0): peso_dinamico == tiempo_recorrido, no attacks
 convoy_sin_torres = Convoy(g2, [UnidadEnemiga("u1", "soldado_robot")])
 convoy_sin_torres.recalcular_pesos([], alpha=5.0)
 assert c_vig1.peso_dinamico == c_vig1.tiempo_recorrido
@@ -120,24 +120,24 @@ assert res_sin == {"dano_total": 0.0, "eliminadas": [], "recompensa_total": 0}
 convoy_sin_torres.avanzar_tiempo(10.0, [], alpha=5.0)
 assert convoy_sin_torres.llego_a_salida()
 
-# 4c. Todas las unidades mueren a mitad de arista: el convoy se congela y no otorga doble recompensa
+# 4c. All units die mid-edge: convoy freezes and does not grant a double reward
 v_torre_letal = VerticeGE("TL", (5, 1), "candidato a torre", radio_vigilancia=30, altura=2)
 v_torre_letal.torre = Torre(altura=2, beta=0.5)
-art_letal = Soldado("artillero")  # daño=100, freq=0.2 -> 20 dps en area
+art_letal = Soldado("artillero")  # damage=100, freq=0.2 -> 20 area DPS
 v_torre_letal.torre.reservar([art_letal])
 v_torre_letal.torre.agregar_soldado(art_letal)
 
-convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # 50 HP y 100 HP
-convoy_muerto.avanzar_tiempo(1.0, [v_torre_letal], alpha=0.0)  # mitad de vig1 (t=2.0)
+convoy_muerto = Convoy(g2, [UnidadEnemiga("m1", "soldado_robot"), UnidadEnemiga("c1", "camion")])  # 50 HP and 100 HP
+convoy_muerto.avanzar_tiempo(1.0, [v_torre_letal], alpha=0.0)  # mid vig1 (t=2.0)
 assert convoy_muerto.vertice_actual is None and convoy_muerto.arista_actual is not None
 pos_muerte = convoy_muerto.posicion_actual()
 
-res_letal = convoy_muerto.aplicar_ataques_torres([v_torre_letal], dt=5.0)  # 100 dano en area -> mata ambas
+res_letal = convoy_muerto.aplicar_ataques_torres([v_torre_letal], dt=5.0)  # 100 area damage -> kills both
 assert len(convoy_muerto.unidades_vivas()) == 0
 assert res_letal["recompensa_total"] == 150
 assert convoy_muerto.llego_a_salida() is False
 
-# Intentar avanzar y atacar despues de morir todas a mitad de arista no hace nada
+# Advancing/attacking after all units died mid-edge must be a no-op
 tiempo_antes = convoy_muerto.tiempo_transcurrido
 restante_antes = convoy_muerto.tiempo_restante_arista
 assert convoy_muerto.avanzar_tiempo(5.0, [v_torre_letal], alpha=0.0) is False

@@ -9,6 +9,7 @@ TIPOS_POSICION = (TIPO_BASE, TIPO_CANDIDATO, TIPO_TRANSITO, TIPO_HELIPUERTO)
 
 
 def normalizar_tipo_posicion(tipo_posicion):
+    """Normalize and validate a GE position type string."""
     if not isinstance(tipo_posicion, str):
         raise ValueError("el tipo de posicion debe ser un texto")
     tipo = tipo_posicion.strip().lower().replace("á", "a")
@@ -18,7 +19,10 @@ def normalizar_tipo_posicion(tipo_posicion):
 
 
 class VerticeGE(Vertice):
+    """Elevated-graph position: base, tower candidate, transit, or heliport."""
+
     def __init__(self, id, coordenadas, tipo_posicion, radio_vigilancia=0.0, altura=0.0):
+        """Create a GE position with type, surveillance radius, and height."""
         if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
             raise ValueError("id de vertice debe ser texto o entero no vacio")
         if not isinstance(coordenadas, (tuple, list)) or len(coordenadas) != 2:
@@ -48,13 +52,16 @@ class VerticeGE(Vertice):
         self.soldados_presentes = []
 
     def _calcular_distancia(self, punto: tuple[float, float]):
+        """Euclidean distance from this vertex to a point."""
         factorx = punto[0] - self.coordenadas[0]
         factory = punto[1] - self.coordenadas[1]
         return (factorx**2 + factory**2) ** 0.5
 
     def alcanza_punto(self, punto: tuple[float, float]):
+        """Return True if a world point lies inside the surveillance radius."""
         return self._calcular_distancia(punto) <= self.radio_vigilancia
 
     def alcanza_corredor(self, arista):
+        """Return True if this position covers a GM corridor midpoint."""
         punto_medio = arista._calcular_punto_medio()
         return self.alcanza_punto(punto_medio)

@@ -6,9 +6,13 @@ from .helicoptero import Helicoptero
 from .soldado import Soldado
 from .torre import Torre
 from .verticeGE import VerticeGE, TIPO_BASE, TIPO_CANDIDATO
+
+
 class GrafoGE(Grafo):
-    
+    """Elevated defense graph: MST, tower selection, ground moves, bridges, flights."""
+
     def __init__(self, base: VerticeGE, cantidad_k, personal_disponible,d0=1.0, beta=0.0):
+        """Create the elevated graph rooted at a single base."""
         super().__init__(dirigido=False)
         if base.tipo_posicion != TIPO_BASE:
             raise ValueError("el vertice base debe ser de tipo base")
@@ -33,6 +37,7 @@ class GrafoGE(Grafo):
         self.reloj_vuelos = 0.0
 
     def _validar_vertice_para_registro(self, vertice: VerticeGE):
+        """Enforce the single-base invariant before inserting a vertex."""
         # Validate the single-base invariant during edge preflight as well as
         # direct vertex insertion, before any endpoint can be added partially.
         if not isinstance(vertice, VerticeGE):
@@ -41,9 +46,11 @@ class GrafoGE(Grafo):
             raise ValueError("el escenario solo puede tener una base")
 
     def agregarVertice(self, vertice: VerticeGE):
+        """Register a GE vertex after validating its type constraints."""
         return super().agregarVertice(vertice)
 
     def registrar_soldado(self, soldado: Soldado):
+        """Place a newly purchased soldier at the base."""
         # A purchased soldier appears at the base
         if soldado in self.soldados:
             return False
@@ -52,11 +59,13 @@ class GrafoGE(Grafo):
         return True
 
     def _registrar_evento(self, mensaje, tiempo=None):
+        """Append an event to the GE event log."""
         if tiempo is None:
             tiempo = self.tiempo_actual
         self.registro_eventos.append((tiempo, mensaje))
 
     def prim(self, vertice_inicial):
+        """Build the minimum spanning tree of the base component using foot times."""
         if vertice_inicial not in self.vertices or vertice_inicial != self.base:
             return None
         else:
@@ -69,12 +78,14 @@ class GrafoGE(Grafo):
             return self.arbol_minimo
 
     def _clave_prim(self, arista):
+        """Tie-break key for Prim: foot time, then edge id."""
         # Tie-break for equivalent minimum trees (documented):
         # 1) smaller walking time, 2) lexicographically smaller edge id.
         # Edge ids are unique, so the choice is always deterministic.
         return (arista.tiempo_pie, str(arista.id))
 
     def _prim(self, vertice_inicial, arbol_minimo, vertices_vistos, aristas_vistas):
+        """Internal Prim growth loop for the reachable component."""
         # Only the connected component that contains the base is reached:
         # when no enabled edge leaves the visited set the loop stops.
         while len(vertices_vistos) < len(self.vertices):
@@ -114,6 +125,7 @@ class GrafoGE(Grafo):
     
     
     def _calcular_tiempos(self):
+        """Compute tree travel times from the base along the MST."""
         
         cola=deque([self.base])
         marcas=[]
@@ -136,6 +148,7 @@ class GrafoGE(Grafo):
                    
             
     def _determinar_torres(self, lista_aristaGM):
+            """Greedily select up to K towers by coverage score S(p)."""
             torres_elegidas = []
             if not self.diccionario_tiempo:
                 self.prim(self.base)
@@ -188,6 +201,7 @@ class GrafoGE(Grafo):
                     
                     
     def longitud_total_torre(self,vertice:VerticeGE,lista_aristasGM):
+        """Sum uncovered GM corridor length watched by a candidate."""
         contador=0
         for n in lista_aristasGM:
             
@@ -197,6 +211,7 @@ class GrafoGE(Grafo):
     
     
     def dijkstra_terrestre(self, origen: VerticeGE, destino: VerticeGE, medio: str):
+        """Shortest foot/moto path on enabled GE edges."""
         if origen not in self.vertices or destino not in self.vertices:
             return ([], None)
 
@@ -268,6 +283,7 @@ class GrafoGE(Grafo):
     
 
     def solicitar_desplazamiento(self, origen: VerticeGE, destino: VerticeGE, soldados: list[Soldado], medio: str):
+        """Authorize a ground move if route and capacity allow."""
         # All checks come first: if one fails the state is not modified
         if origen not in self.vertices or destino not in self.vertices or origen == destino:
             return (False, [], None)
@@ -333,6 +349,7 @@ class GrafoGE(Grafo):
         return min(tiempos) if tiempos else None
 
     def avanzar_desplazamientos(self, dt: float) -> list:
+        """Advance active ground movements by dt and emit events."""
         # Advances every active movement by dt seconds, leg by leg, in chronological order.
         # Returns the events generated during this call.
         inicio_registro = len(self.registro_eventos)
@@ -359,6 +376,7 @@ class GrafoGE(Grafo):
         return self.registro_eventos[inicio_registro:]
 
     def _iniciar_tramo(self, d: Desplazamiento):
+        """Start the next leg of a ground movement."""
         if d.indice_tramo >= len(d.ruta):
             self._finalizar_ruta(d)
             return
@@ -377,6 +395,7 @@ class GrafoGE(Grafo):
         d.tiempo_restante_tramo = peso
 
     def _terminar_tramo(self, d: Desplazamiento):
+        """Finish the current ground leg and handle bridge wear."""
         vertice, vecino, arista = d.ruta[d.indice_tramo]
         d.en_tramo = False
         d.tiempo_restante_tramo = 0.0
@@ -390,6 +409,7 @@ class GrafoGE(Grafo):
             self._finalizar_ruta(d)
 
     def _finalizar_ruta(self, d: Desplazamiento):
+        """Arrive at destination and disembark soldiers."""
         if d.vertice_actual == d.destino:
             self._completar_desplazamiento(d)
         else:
@@ -397,6 +417,7 @@ class GrafoGE(Grafo):
             self._registrar_evento(f"desplazamiento {d.id} detenido en {d.vertice_actual.id}: no hay ruta hacia {d.destino.id}")
 
     def _completar_desplazamiento(self, d: Desplazamiento):
+        """Mark a movement completed and free transit flags."""
         d.estado = "completado"
         destino = d.destino
         for s in d.soldados:
@@ -408,6 +429,7 @@ class GrafoGE(Grafo):
         self._registrar_evento(f"desplazamiento {d.id} llego a {destino.id}")
 
     def _recalcular_ruta(self, d: Desplazamiento, silencioso=False) -> bool:
+        """Recompute a movement route after connectivity changes."""
         # Recalculates from the next valid vertex: the end of the leg in progress, or the current vertex
         if d.en_tramo:
             corte = d.indice_tramo + 1
@@ -434,6 +456,7 @@ class GrafoGE(Grafo):
         return True
 
     def _recalcular_afectados(self, arista, excepto=None):
+        """Recalculate movements that have not entered a collapsed bridge."""
         # Only the movements that have not entered the affected leg recalculate their route
         for d in self.desplazamientos:
             if d is excepto or d.estado != "en_curso":
@@ -444,6 +467,7 @@ class GrafoGE(Grafo):
                     break
 
     def reintentar_detenidos(self) -> list:
+        """Retry stopped movements when connectivity improves."""
         # Called when connectivity changes (a bridge was rebuilt): stopped movements try again
         reanudados = []
         for d in self.desplazamientos:
@@ -460,6 +484,7 @@ class GrafoGE(Grafo):
         return reanudados
     
     def registrar_paso_puente(self, arista, medio: str) -> bool:
+        """Register that a motorcycle finished crossing a bridge."""
         # Call this when a unit finishes crossing an edge
         colapso = arista.desgastar_puente(medio)
         if colapso:
@@ -467,6 +492,7 @@ class GrafoGE(Grafo):
         return colapso
 
     def _solicitar_reconstruccion(self, arista):
+        """Queue or start reconstruction for a destroyed bridge."""
         # Prevent duplicate entries in reconstruction lists
         if arista in self.puentes_en_reconstruccion or arista in self.cola_reconstruccion:
             return
@@ -535,6 +561,7 @@ class GrafoGE(Grafo):
     # ------------------------------------------------------------------
 
     def registrar_helicoptero(self, helicoptero: Helicoptero):
+        """Attach a helicopter to this graph (default at base)."""
         # A helicopter belongs to one graph and starts at the base unless a vertex was given
         for h in self.helicopteros:
             if h is helicoptero or h.id == helicoptero.id:
@@ -547,6 +574,7 @@ class GrafoGE(Grafo):
         return True
 
     def solicitar_vuelo(self, helicoptero: Helicoptero, origen: VerticeGE, destino: VerticeGE, soldados: list[Soldado], presupuesto=None):
+        """Authorize a helicopter operation if budget and troops allow."""
         # Returns (True, duration of the first leg) or (False, None).
         # Every check comes first: if one fails the state is not modified.
         if helicoptero not in self.helicopteros or not helicoptero.esta_disponible():
@@ -596,6 +624,7 @@ class GrafoGE(Grafo):
         return (True, helicoptero.tiempo_restante_tramo)
 
     def avanzar_vuelos(self, dt: float) -> list:
+        """Advance active flights by dt and process landings."""
         # Advances every active flight by dt seconds in chronological order, so several landings
         # and takeoffs can happen inside one dt. Landings at the same instant are processed by
         # helicopter id. Returns the events generated during this call.
@@ -620,6 +649,7 @@ class GrafoGE(Grafo):
         return self.registro_eventos[inicio_registro:]
 
     def _iniciar_tramo_vuelo(self, h: Helicoptero, destino: VerticeGE):
+        """Begin the next flight leg of a helicopter operation."""
         h.destino_actual = destino
         h.plan_paradas = [destino]
         h.tiempo_restante_tramo = h.calcular_tiempo_vuelo(h.vertice_actual, destino)
@@ -632,6 +662,7 @@ class GrafoGE(Grafo):
                 h.reservas_destino = cupos
 
     def _aterrizar_helicoptero(self, h: Helicoptero):
+        """Handle landing at the current destination."""
         destino = h.plan_paradas.pop(0)
         h.vertice_actual = destino
         h.destino_actual = None
@@ -650,6 +681,7 @@ class GrafoGE(Grafo):
         self._redirigir_excedentes(h)
 
     def _desembarcar_en_torre(self, h: Helicoptero, destino: VerticeGE):
+        """Disembark as many soldiers as the tower capacity allows."""
         torre = destino.torre
         reservados = h.reservas_destino
         h.reservas_destino = 0
@@ -668,6 +700,7 @@ class GrafoGE(Grafo):
             self._registrar_evento(f"helicoptero {h.id} desembarco {cantidad} soldados en {destino.id}", self.reloj_vuelos)
 
     def _desembarcar_todos(self, h: Helicoptero, destino: VerticeGE):
+        """Disembark all aboard soldiers at a non-tower destination."""
         # Non-tower positions (base, transit, heliport) accept every soldier on board
         for s in h.soldados_abordo:
             s.en_transito = False
@@ -677,6 +710,7 @@ class GrafoGE(Grafo):
         h.soldados_abordo = []
 
     def _redirigir_excedentes(self, h: Helicoptero):
+        """Send surplus passengers to other towers or back to base."""
         # Surplus goes to the closest enabled tower with free slots (distance from the
         # helicopter's current position, ties by lexicographic id); with none, back to the base
         actual = h.vertice_actual

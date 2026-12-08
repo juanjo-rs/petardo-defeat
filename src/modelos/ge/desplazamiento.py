@@ -1,8 +1,11 @@
 class Desplazamiento:
-    # A ground movement in progress: one operation moves 1 soldier on foot or 1-2 by motorcycle.
-    # Estados: "en_curso", "detenido" (no route, waits at vertice_actual) and "completado".
+    """In-progress ground movement: 1 soldier on foot or 1-2 by motorcycle.
+
+    States: "en_curso", "detenido" (no route, waits at vertice_actual), "completado".
+    """
 
     def __init__(self, id, soldados: list, medio: str, origen, destino, ruta: list, tiempo_total: float):
+        """Create an in-progress ground movement along a planned route."""
         self.id = id
         self.soldados = list(soldados)
         self.medio = medio
@@ -17,12 +20,13 @@ class Desplazamiento:
         self.estado = "en_curso"
 
     def tiempo_tramo(self, arista):
+        """Return travel time for the current transport mode on this edge."""
         if self.medio == "pie":
             return arista.tiempo_pie
         return arista.tiempo_moto
 
     def tramos_pendientes(self):
-        # Legs that the soldiers have not entered yet
+        """Return legs that the soldiers have not entered yet."""
         if self.en_tramo:
             return self.ruta[self.indice_tramo + 1:]
         return self.ruta[self.indice_tramo:]

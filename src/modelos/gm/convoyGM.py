@@ -5,6 +5,7 @@ class Convoy:
     """Enemy convoy navigating GrafoGM with dynamic risk-aware Dijkstra routing."""
 
     def __init__(self, grafo_inferior, unidades_iniciales: list):
+        """Place the convoy at the maze entry with its initial units."""
         self.grafo = grafo_inferior
         self.unidades = unidades_iniciales
         self.vertice_actual = self.grafo.vertice_entrada
@@ -50,6 +51,7 @@ class Convoy:
         self._avanzar_primer_corredor()
 
     def _avanzar_primer_corredor(self):
+        """Commit movement onto the first edge of the chosen path."""
         if len(self.ruta_actual) > 1:
             siguiente_vertice = self.ruta_actual[1]
             self.arista_actual = self.grafo.obtener_arista(self.vertice_actual, siguiente_vertice)
@@ -174,6 +176,7 @@ class Convoy:
         return resultado
 
     def _extraer_torre_y_coords(self, item):
+        """Extract tower object and coordinates from a tower vertex."""
         if isinstance(item, tuple) and len(item) == 2:
             primero, segundo = item
             if hasattr(segundo, "soldados") and hasattr(segundo, "alcance_efectivo"):
@@ -189,6 +192,7 @@ class Convoy:
         return None, None
 
     def _puntos_muestreo_arista(self, arista) -> list:
+        """Sample points along an edge for danger/combat checks."""
         if hasattr(arista, "puntos_muestreo"):
             return list(arista.puntos_muestreo())
         inicio = arista.vertice_inicio.coordenadas

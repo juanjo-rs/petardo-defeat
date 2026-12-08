@@ -4,9 +4,12 @@ from .soldado import Soldado
 
 
 class Torre:
+    """Defensive tower attached to a selected GE candidate (max 3 soldiers)."""
+
     CAPACIDAD_MAXIMA = 3  # Occupants plus confirmed reservations.
 
     def __init__(self, altura, beta):
+        """Create a tower with height and beta for effective range."""
         for nombre, valor in (("altura", altura), ("beta", beta)):
             if (
                 not isinstance(valor, (int, float))
@@ -24,12 +27,15 @@ class Torre:
         self._soldados_reservados = set()
 
     def alcance_efectivo(self, soldado: Soldado):
+        """Compute Ref = Rbase * (1 + beta * height) for a soldier."""
         return soldado.alcance_base * (1 + self.beta * self.altura)
 
     def cupos_libres(self):
+        """Return free slots after occupants and confirmed reservations."""
         return self.CAPACIDAD_MAXIMA - len(self.soldados) - self.reservas
 
     def reservar(self, soldados_a_llegar: list[Soldado]):
+        """Reserve slots for incoming soldiers if capacity allows."""
         if not isinstance(soldados_a_llegar, (list, tuple)) or not soldados_a_llegar:
             return False
         if any(not isinstance(soldado, Soldado) for soldado in soldados_a_llegar):
@@ -66,6 +72,7 @@ class Torre:
         self.soldados.append(soldado)
 
     def retirar_soldado(self, soldado: Soldado):
+        """Remove a soldier from the tower garrison."""
         if soldado in self.soldados:
             self.soldados.remove(soldado)
             soldado.tiempo_llegada = None

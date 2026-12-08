@@ -5,6 +5,8 @@ from modelos.vertice import Vertice
 
 
 class AristaGE(Arista):
+    """Elevated-graph edge with foot/moto times and optional bridge state."""
+
     def __init__(
         self,
         vertice_inicio,
@@ -19,6 +21,7 @@ class AristaGE(Arista):
         personas_reconstruccion,
         es_puente=False,
     ):
+        """Create a GE edge with foot/moto times and optional bridge data."""
         if not isinstance(vertice_inicio, Vertice) or not isinstance(vertice_fin, Vertice):
             raise TypeError("los extremos de AristaGE deben ser vertices")
         if vertice_inicio is vertice_fin or vertice_inicio.id == vertice_fin.id:
@@ -83,6 +86,7 @@ class AristaGE(Arista):
         self.en_reconstruccion = False
 
     def desgastar_puente(self, medio: str) -> bool:
+        """Reduce bridge resistance after a motorcycle crossing."""
         if not self.es_puente or not self.habilitado or medio != "moto":
             return False
 
@@ -95,6 +99,7 @@ class AristaGE(Arista):
         return False
 
     def avanzar_reconstruccion(self, dt: float) -> bool:
+        """Advance reconstruction timer; return True when rebuilt."""
         if not isinstance(dt, (int, float)) or isinstance(dt, bool) or not math.isfinite(dt) or dt < 0:
             raise ValueError("dt de reconstruccion debe ser finito y no negativo")
         if not self.en_reconstruccion:

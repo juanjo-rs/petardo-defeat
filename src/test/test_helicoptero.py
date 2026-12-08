@@ -11,6 +11,7 @@ VELOCIDAD = 2.0
 
 
 def crear_torre(id, x, y, ocupantes=0):
+    """Create a tower vertex with an attached Torre instance."""
     # Candidate position that already became a tower, with `ocupantes` soldiers inside
     vertice = VerticeGE(id, (x, y), "candidato a torre", radio_vigilancia=5, altura=1)
     vertice.torre = Torre(altura=1, beta=0.0)
@@ -22,6 +23,7 @@ def crear_torre(id, x, y, ocupantes=0):
 
 
 def crear_grafo(vertices, base=None):
+    """Build a small GE graph used by helicopter tests."""
     if base is None:
         base = VerticeGE("B", (1, 1), "base")
     grafo = GrafoGE(base, cantidad_k=3, personal_disponible=0)
@@ -32,6 +34,7 @@ def crear_grafo(vertices, base=None):
 
 
 def crear_soldados_en_base(grafo, cantidad):
+    """Purchase/register soldiers at the base for tests."""
     soldados = []
     for _ in range(cantidad):
         s = Soldado("infanteria")
@@ -41,10 +44,12 @@ def crear_soldados_en_base(grafo, cantidad):
 
 
 def torres_del_grafo(grafo):
+    """Return selected tower vertices of a GE graph."""
     return [v for v in grafo.vertices if v.torre is not None]
 
 
 def verificar_capacidad(grafo):
+    """Assert tower occupancy never exceeds capacity."""
     # Invariant: occupants + reservations never exceed the tower capacity
     for v in torres_del_grafo(grafo):
         total = len(v.torre.soldados) + v.torre.reservas
@@ -53,6 +58,7 @@ def verificar_capacidad(grafo):
 
 
 def avanzar_hasta_terminar(grafo, dt, limite=200):
+    """Advance simulation until a flight/movement finishes."""
     pasos = 0
     while any(h.en_vuelo for h in grafo.helicopteros) and pasos < limite:
         grafo.avanzar_vuelos(dt)
@@ -62,6 +68,7 @@ def avanzar_hasta_terminar(grafo, dt, limite=200):
 
 
 def capturar_estado(grafo, presupuesto):
+    """Snapshot relevant GE/heli state for assertions."""
     return (
         tuple((h.usos_restantes, h.en_vuelo, len(h.soldados_abordo), h.vertice_actual.id, h.reservas_destino) for h in grafo.helicopteros),
         tuple(len(v.soldados_presentes) for v in grafo.vertices),
@@ -103,6 +110,7 @@ print("Test 0b (registrar_helicoptero): OK")
 
 # 1. Validations: when a check fails nothing is modified
 def escenario_validacion():
+    """Build a scenario used for rejection validation cases."""
     torre = crear_torre("TD", 10, 1)
     sin_torre = VerticeGE("TC", (6, 6), "candidato a torre", radio_vigilancia=5, altura=1)
     grafo = crear_grafo([torre, sin_torre, VerticeGE("H", (4, 5), "helipuerto")])
@@ -114,6 +122,7 @@ def escenario_validacion():
 
 
 def caso_rechazado(nombre, preparar):
+    """Assert that a flight request is rejected without side effects."""
     esc = escenario_validacion()
     args = preparar(esc)
     antes = capturar_estado(esc["grafo"], esc["presupuesto"])
@@ -123,6 +132,7 @@ def caso_rechazado(nombre, preparar):
 
 
 def args_base(e, soldados=None, destino=None, presupuesto="auto"):
+    """Default kwargs for a valid helicopter request."""
     if soldados is None:
         soldados = e["soldados"][:1]
     if destino is None:
@@ -133,68 +143,83 @@ def args_base(e, soldados=None, destino=None, presupuesto="auto"):
 
 
 def sin_registrar(e):
+    """Reject flight when helicopter is not registered."""
     e["grafo"].helicopteros.remove(e["heli"])
     return args_base(e)
 
 
 def sin_usos(e):
+    """Reject flight when the helicopter has no remaining uses."""
     e["heli"].usos_restantes = 0
     return args_base(e)
 
 
 def ya_en_vuelo(e):
+    """Reject flight when the helicopter is already flying."""
     e["heli"].en_vuelo = True
     return args_base(e)
 
 
 def lejos_del_origen(e):
+    """Reject flight when helicopter is not at origin."""
     e["heli"].vertice_actual = e["torre"]
     return args_base(e)
 
 
 def origen_igual_destino(e):
+    """Reject flight when origin equals destination."""
     return args_base(e, destino=e["base"])
 
 
 def destino_fuera_del_grafo(e):
+    """Reject flight when destination is not in GE."""
     return args_base(e, destino=VerticeGE("FUERA", (9, 9), "transito"))
 
 
 def destino_candidato_sin_torre(e):
+    """Reject landing on an unselected candidate."""
     return args_base(e, destino=e["sin_torre"])
 
 
 def sin_soldados(e):
+    """Reject flight with an empty passenger list."""
     return args_base(e, soldados=[])
 
 
 def demasiados_soldados(e):
+    """Reject flight exceeding helicopter capacity."""
     return args_base(e, soldados=e["soldados"][:5])
 
 
 def soldado_repetido(e):
+    """Reject flight with duplicate soldier references."""
     return args_base(e, soldados=[e["soldados"][0], e["soldados"][0]])
 
 
 def soldado_no_registrado(e):
+    """Reject flight with an unregistered soldier."""
     return args_base(e, soldados=[Soldado("infanteria")])
 
 
 def soldado_ausente_del_origen(e):
+    """Reject flight when a soldier is not at origin."""
     e["base"].soldados_presentes.remove(e["soldados"][0])
     return args_base(e)
 
 
 def soldado_en_transito(e):
+    """Reject flight when a soldier is already in transit."""
     e["soldados"][0].en_transito = True
     return args_base(e)
 
 
 def presupuesto_insuficiente(e):
+    """Reject flight when budget cannot cover the fee."""
     return args_base(e, presupuesto=Presupuesto(199))
 
 
 def sin_presupuesto_con_costo(e):
+    """Reject paid flight when no budget object is provided."""
     return args_base(e, presupuesto=None)
 
 
@@ -248,6 +273,7 @@ print("Test 3 (limite de 4 pasajeros): OK")
 
 # 4. Surplus distribution: closest tower from the CURRENT position, ties by id, one fee, one use
 def escenario_distribucion():
+    """Build a surplus-distribution helicopter scenario."""
     # Distances (speed 2): B->TD 9 (4.5 s), TD->TX 4 and TD->TY 4 (tie), TX->TZ 4, TX->TY 5.66
     td = crear_torre("TD", 10, 1, ocupantes=2)   # 1 free slot
     ty = crear_torre("TY", 14, 1, ocupantes=0)   # inserted before TX on purpose
@@ -263,6 +289,7 @@ def escenario_distribucion():
 
 
 def verificar_distribucion(grafo, heli, soldados, presupuesto, torres):
+    """Assert surplus passengers were assigned correctly."""
     assert len(torres["TD"].torre.soldados) == 3 and soldados[0] in torres["TD"].torre.soldados
     assert len(torres["TX"].torre.soldados) == 3 and soldados[1] in torres["TX"].torre.soldados
     assert len(torres["TZ"].torre.soldados) == 2

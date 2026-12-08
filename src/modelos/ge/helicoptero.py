@@ -8,6 +8,7 @@ class Helicoptero:
     CAPACIDAD_MAXIMA = 4
 
     def __init__(self, id, velocidad: float, costo: float, usos_maximos: int, vertice_actual=None):
+        """Create a helicopter with speed, cost, and maximum uses."""
         if not isinstance(id, (str, int)) or isinstance(id, bool) or (isinstance(id, str) and not id.strip()):
             raise ValueError("id de helicoptero debe ser texto o entero no vacio")
         if (
@@ -44,8 +45,10 @@ class Helicoptero:
         self.reservas_destino = 0
 
     def esta_disponible(self) -> bool:
+        """Return True if grounded and still has remaining uses."""
         return (not self.en_vuelo) and self.usos_restantes > 0
 
     def calcular_tiempo_vuelo(self, origen, destino) -> float:
+        """Return Euclidean flight time between two GE vertices."""
         # Straight-line flight: Euclidean distance divided by the constant speed
         return origen._calcular_distancia(destino.coordenadas) / self.velocidad

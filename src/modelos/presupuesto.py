@@ -22,6 +22,7 @@ class Presupuesto:
     """Tracks available, reserved, spent, and total credited budget."""
 
     def __init__(self, monto_inicial: float = 0):
+        """Create a budget ledger with an initial available amount."""
         if (
             not isinstance(monto_inicial, (int, float))
             or isinstance(monto_inicial, bool)
@@ -36,6 +37,7 @@ class Presupuesto:
 
     @staticmethod
     def _monto_valido(monto):
+        """Return True if monto is a finite non-negative number."""
         return (
             isinstance(monto, (int, float))
             and not isinstance(monto, bool)

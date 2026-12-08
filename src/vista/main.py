@@ -30,6 +30,7 @@ from vista.tema import BARRA_INF_ALTO, BARRA_SUP_ALTO, PANEL_ANCHO, dibujar_boto
 
 
 def _importar_simulacion():
+    """Import Simulacion after sys.path is configured."""
     from modelos.simulacion import Simulacion
 
     return Simulacion
@@ -281,6 +282,7 @@ def pantalla_instrucciones(screen, font, font_titulo, font_chica) -> bool:
 
 
 def _max_por_modo(modo: str) -> int:
+    """Return max soldiers allowed for foot/moto/helicopter."""
     if modo == "pie":
         return 1
     if modo == "moto":
@@ -289,6 +291,7 @@ def _max_por_modo(modo: str) -> int:
 
 
 def _previsualizar_ruta(sim, origen, destino, modo: str):
+    """Preview a planned ground or air route for the UI."""
     if origen is None or destino is None or origen is destino:
         return [], None
     if modo == "helicoptero":
@@ -302,6 +305,7 @@ def _previsualizar_ruta(sim, origen, destino, modo: str):
 
 
 def main(ruta_escenario: str | None = None):
+    """Entry point: scenario selector, planning, and combat loop."""
     import pygame
 
     Simulacion = _importar_simulacion()
@@ -364,12 +368,14 @@ def main(ruta_escenario: str | None = None):
         en_simulacion = True
 
         def lanzar_alerta(texto: str, nivel: str = "info", duracion: float = 4.0):
+            """Show a temporary alert banner in the UI."""
             nonlocal alerta_texto, alerta_nivel, alerta_ttl
             alerta_texto = texto
             alerta_nivel = nivel
             alerta_ttl = duracion
 
         def iniciar_combate():
+            """Leave planning phase and start combat paused."""
             nonlocal fase, mostrar_mst, pausado
             animador.completar()
             fase = "COMBATE"
@@ -382,6 +388,7 @@ def main(ruta_escenario: str | None = None):
             )
 
         def ejecutar_compra(tipo: str):
+            """Buy a soldier through Simulacion and alert the player."""
             if sim.estado != "en_curso":
                 return
             soldado = sim.comprar_soldado(tipo)
@@ -391,6 +398,7 @@ def main(ruta_escenario: str | None = None):
                 lanzar_alerta(f"Presupuesto insuficiente para reclutar {tipo}.", "error", 3.5)
 
         def ejecutar_despacho():
+            """Dispatch selected soldiers by ground or helicopter."""
             if sim.estado != "en_curso":
                 return
             if origen_sel is None or destino_sel is None or origen_sel is destino_sel:

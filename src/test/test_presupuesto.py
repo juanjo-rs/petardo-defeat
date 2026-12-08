@@ -3,7 +3,7 @@ from modelos.presupuesto import Presupuesto, comprar_soldado
 from modelos.ge.soldado import Soldado
 from modelos.ge.verticeGE import VerticeGE
 
-# 1. Prueba basica de Presupuesto: puede_gastar, reservar, confirmar, liberar, ingresar
+# 1. Basic Presupuesto API: puede_gastar, reservar, confirmar, liberar, ingresar
 p = Presupuesto(500)
 assert p.puede_gastar(500) is True
 assert p.puede_gastar(501) is False
@@ -43,11 +43,11 @@ for fn in (lambda: p.confirmar(10), lambda: p.liberar(10), lambda: p.ingresar(-5
 
 print("Test 1 (Presupuesto metodos y reservas): OK")
 
-# 2. Prueba de comprar_soldado: usa reservar + si ok crea soldado; si falla, no crea nada
+# 2. comprar_soldado: reserve on success; create nothing on failure
 base = VerticeGE("B1", (1.0, 1.0), "base")
 p2 = Presupuesto(350)
 
-# Francotirador cuesta 300 -> debe reservar 300 y crear Soldado
+# Sniper costs 300 -> reserve 300 and create Soldado
 s1 = p2.comprar_soldado("francotirador", base=base)
 assert isinstance(s1, Soldado)
 assert s1.unidad == "francotirador"
@@ -56,28 +56,28 @@ assert p2.disponible == 50
 assert p2.reservado == 300
 assert len(base.soldados_presentes) == 1
 
-# Infanteria cuesta 100, solo quedan 50 -> falla, retorna None y no crea nada
+# Infantry costs 100, only 50 left -> fail, return None, create nothing
 s2 = comprar_soldado(p2, "infanteria", base=base)
 assert s2 is None
 assert p2.disponible == 50
 assert p2.reservado == 300
 assert len(base.soldados_presentes) == 1
 
-# Confirmar compra directa y verificar invariante contable + resumen()
+# Confirm purchase and check accounting invariant + resumen()
 p2.confirmar(300)
 resumen = p2.resumen()
 assert resumen == {"disponible": 50, "reservado": 0, "gastado": 300, "total_ingresado": 350}
 assert resumen["disponible"] + resumen["reservado"] + resumen["gastado"] == resumen["total_ingresado"]
 
-# Compra con confirmar=True
+# Purchase with confirmar=True
 p3 = Presupuesto(600)
 s3 = p3.comprar_soldado("artillero", base=base, confirmar=True)
 assert s3 is not None and s3.costo == 500
 assert p3.disponible == 100 and p3.reservado == 0 and p3.gastado == 500
 
-print("Test 2 (comprar_soldado con reservar/confirmar y resumen): OK")
+print("Test 2 (comprar_soldado with reserve/confirm and resumen): OK")
 
-# 3. Prueba de recompensas al destruir unidades cuadrando con Presupuesto/HUD
+# 3. Kill rewards must match Presupuesto / HUD accounting
 from modelos.gm.verticeGM import VerticeGM
 from modelos.gm.aristaGM import AristaGM
 from modelos.gm.grafoGM import GrafoGM

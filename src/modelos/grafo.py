@@ -2,8 +2,12 @@ from .arista import Arista
 from .vertice import Vertice
 from collections import deque
 
+
 class Grafo:
+    """Own graph structure with adjacency list, adjacency matrix, and id indexes."""
+
     def __init__(self, dirigido=False):
+        """Create an empty graph (directed or undirected)."""
         self.dirigido = dirigido
         self.vertices = []
         self.aristas = []
@@ -11,9 +15,11 @@ class Grafo:
         self.matriz_adyacencia = []
         self.indices = {}
         self.indices_aristas = {}
-##los siguientes metodos son un poco raros pero solo son para validar para el json
+
+    # Identifier helpers used when loading/validating JSON scenarios.
     @staticmethod
     def _validar_identificador(identificador, etiqueta="identificador"):
+        """Validate that an identifier is a non-empty str or int."""
         if not isinstance(identificador, (str, int)) or isinstance(identificador, bool):
             raise ValueError(f"{etiqueta} debe ser texto o entero")
         if isinstance(identificador, str) and not identificador.strip():
@@ -102,12 +108,14 @@ class Grafo:
         return True
 
     def recorridoAnchura(self, valor_inicial):
+        """Return vertices in breadth-first order from a start id."""
         if valor_inicial not in self.indices:
             print("El vertice no existe")
             return []
         return self._recorridoAnchura(valor_inicial)
 
     def _recorridoAnchura(self, valor_inicial):
+        """Internal BFS traversal helper."""
         inicio = self.vertices[self.indices[valor_inicial]]
         recorrido = []
         visitados = [inicio]
@@ -127,6 +135,7 @@ class Grafo:
         return recorrido
 
     def recorridoProfundidad(self, valor_inicial):
+        """Return vertices in depth-first order from a start id."""
         if valor_inicial not in self.indices:
             print("vertice no existente")
             return []
@@ -137,6 +146,7 @@ class Grafo:
         return recorrido
 
     def _recorridoProfundidad(self, vertice_i, recorrido, visitados):
+        """Internal DFS traversal helper."""
         if vertice_i not in visitados:
             recorrido.append(vertice_i.id)
             vecinos = sorted(
@@ -149,7 +159,9 @@ class Grafo:
         return recorrido
 
     def encontrarMenosValor(self):
+        """Return the edge with the smallest stored value."""
         def auxiliar(contador):
+            """auxiliar."""
             if contador == len(self.aristas) - 1:
                 return self.aristas[contador]
             resto = auxiliar(contador + 1)
@@ -158,15 +170,18 @@ class Grafo:
         return auxiliar(0)
 
     def obtener_aristas(self):
+        """Return the list of edges in the graph."""
         return self.aristas
 
     def obtener_arista(self, u: Vertice, v: Vertice):
+        """Return the edge connecting two vertices, if any."""
         for i in range(len(self.aristas)):
             if (self.aristas[i].vertice_inicio == u and self.aristas[i].vertice_fin == v) or (self.aristas[i].vertice_inicio == v and self.aristas[i].vertice_fin == u):
                 return self.aristas[i]
         return None
 
     def obtener_arista_por_id(self, id_arista):
+        """Return an edge by its unique id, if present."""
         if id_arista in self.indices_aristas:
             return self.indices_aristas[id_arista]
         return None

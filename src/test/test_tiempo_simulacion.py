@@ -15,6 +15,7 @@ from modelos.simulacion import Simulacion
 
 
 def crear_gm(longitud=10.0, velocidad=1.0):
+    """Build a tiny GM for timing tests."""
     entrada = VerticeGM("E", (1.0, 1.0), True, False)
     salida = VerticeGM("S", (1.0 + longitud, 1.0), False, True)
     gm = GrafoGM(dirigido=False)
@@ -24,6 +25,7 @@ def crear_gm(longitud=10.0, velocidad=1.0):
 
 
 def crear_ge_con_torre(posicion=(10.0, 1.0), alcance=1.0, dano=20.0, frecuencia=1.0):
+    """Build a GE with one active tower for timing tests."""
     base = VerticeGE("B", (1.0, 2.0), "base")
     vertice_torre = VerticeGE("T", posicion, "candidato a torre", radio_vigilancia=1.0, altura=0.0)
     ge = GrafoGE(base, cantidad_k=1, personal_disponible=0)
@@ -41,6 +43,7 @@ def crear_ge_con_torre(posicion=(10.0, 1.0), alcance=1.0, dano=20.0, frecuencia=
 
 
 def ejecutar_simulacion_con_pasos(pasos):
+    """Run a simulation using fixed external step sizes."""
     ge, _, _, _ = crear_ge_con_torre(posicion=(11.0, 1.0))
     gm = crear_gm(10.0, 1.0)
     convoy = Convoy(gm, [UnidadEnemiga("u1", "soldado_robot")])
@@ -67,6 +70,7 @@ print("OK: resultado de combate independiente del dt externo")
 
 
 def ejecutar_llegada_soldado(pasos):
+    """Simulate a soldier arriving at a tower for attack timing."""
     gm = crear_gm(100.0, 1.0)
     convoy = Convoy(gm, [UnidadEnemiga("u1", "tanque")])
 

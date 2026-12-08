@@ -5,7 +5,10 @@ from modelos.vertice import Vertice
 
 
 class AristaGM(Arista):
+    """Maze corridor with length, speed, travel time t(e)=l/v, and dynamic weight."""
+
     def __init__(self, id, vertice_inicio, vertice_fin, habilitado, longitud: float, velocidad: float, vigilado=False):
+        """Create a maze corridor with length and speed."""
         if not isinstance(vertice_inicio, Vertice) or not isinstance(vertice_fin, Vertice):
             raise TypeError("los extremos de AristaGM deben ser vertices")
         if vertice_inicio is vertice_fin or vertice_inicio.id == vertice_fin.id:
@@ -34,12 +37,15 @@ class AristaGM(Arista):
         self.vigilado = vigilado
 
     def _calcular_tiempo(self, longitud, velocidad):
+        """Compute travel time t(e) = length / speed."""
         return longitud / velocidad
 
     def _calcular_punto_medio(self):
+        """Return the geometric midpoint of the corridor."""
         xmedio = (self.vertice_inicio.coordenadas[0] + self.vertice_fin.coordenadas[0]) / 2
         ymedio = (self.vertice_inicio.coordenadas[1] + self.vertice_fin.coordenadas[1]) / 2
         return (xmedio, ymedio)
 
     def puntos_muestreo(self):
+        """Return start, midpoint, and end sample points for danger estimation."""
         return (self.vertice_inicio.coordenadas, self._calcular_punto_medio(), self.vertice_fin.coordenadas)

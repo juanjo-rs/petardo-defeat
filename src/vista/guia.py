@@ -6,6 +6,7 @@ from vista.panel import soldados_disponibles_en
 
 
 def soldados_en_torres(sim) -> int:
+    """Count soldiers currently garrisoned in selected towers."""
     total = 0
     for v in getattr(sim.grafo_ge, "torres", []):
         torre = getattr(v, "torre", None)

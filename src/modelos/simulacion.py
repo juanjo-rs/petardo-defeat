@@ -11,6 +11,7 @@ class Simulacion:
     EPSILON_TIEMPO = 1e-10
 
     def __init__(self, grafo_ge, grafo_gm, convoy, alpha=0.0, presupuesto=None):
+        """Wire GE, GM, convoy, budget, and the event log."""
         self.tiempo = 0.0
         self.tiempo_max = 300.0
         self.estado = "en_curso"
@@ -27,6 +28,7 @@ class Simulacion:
         self._sincronizar_eventos_ge()
 
     def _agregar_log(self, mensaje: str, tiempo: float | None = None):
+        """Append a timed message to the unified event history."""
         t = self.tiempo if tiempo is None else tiempo
         self.historial_eventos.append((t, str(mensaje)))
 
@@ -132,6 +134,7 @@ class Simulacion:
         return eventos
 
     def _preparar_decision_convoy(self):
+        """Force a zero-time corridor decision at the current intersection."""
         convoy = self.convoy
         # Floating-point subtraction can leave a corridor with a residual such as
         # 2e-13 seconds. Complete that zero-time boundary instead of waiting for more dt.
@@ -338,6 +341,7 @@ class Simulacion:
 
     @staticmethod
     def _punto_medio(inicio, fin):
+        """Return the midpoint between two coordinate pairs."""
         if inicio is None:
             return fin
         if fin is None:
@@ -346,12 +350,14 @@ class Simulacion:
 
     @staticmethod
     def cargar_json(ruta):
+        """Load and parse a scenario JSON file."""
         with open(ruta, "r", encoding="utf-8") as archivo:
             datos = json.load(archivo)
         return datos
 
     @staticmethod
     def construir_gm(datos_gm):
+        """Build GrafoGM from the gm section of the scenario dict."""
         from modelos.gm.verticeGM import VerticeGM
         from modelos.gm.aristaGM import AristaGM
         from modelos.gm.grafoGM import GrafoGM
@@ -388,6 +394,7 @@ class Simulacion:
 
     @staticmethod
     def construir_convoy(grafo_gm, datos_convoy):
+        """Instantiate the convoy from unit counts in JSON."""
         from modelos.gm.unidadGM import UnidadEnemiga
         from modelos.gm.convoyGM import Convoy
 
@@ -410,6 +417,7 @@ class Simulacion:
 
     @staticmethod
     def construir_ge(datos_ge, k_torres, d0, beta):
+        """Build GrafoGE from the ge section of the scenario dict."""
         from modelos.ge.verticeGE import VerticeGE
         from modelos.ge.grafoGE import GrafoGE
         from modelos.ge.aristaGE import AristaGE
@@ -480,6 +488,7 @@ class Simulacion:
 
     @staticmethod
     def desde_json(ruta):
+        """Validate JSON, build graphs/convoy/budget, run planning, return Simulacion."""
         datos = Simulacion.cargar_json(ruta)
         errores = validar_escenario(datos)
         if errores:

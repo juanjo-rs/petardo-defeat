@@ -1,3 +1,5 @@
+"""Validate scenario JSON structure before Simulacion builds the graphs."""
+
 import math
 
 
@@ -10,6 +12,7 @@ TIPOS_POSICION_VALIDOS = (
 
 
 def _es_numero_finito(valor) -> bool:
+    """Return True if value is a finite int/float (not bool)."""
     if not isinstance(valor, (int, float)) or isinstance(valor, bool):
         return False
     try:
@@ -19,6 +22,7 @@ def _es_numero_finito(valor) -> bool:
 
 
 def _es_entero(valor) -> bool:
+    """Return True if value is an int (not bool)."""
     return isinstance(valor, int) and not isinstance(valor, bool)
 
 
@@ -30,6 +34,7 @@ def _id_valido(valor) -> bool:
 
 
 def _ids_vertices(vertices):
+    """Collect vertex ids and report duplicates."""
     vistos = set()
     duplicados = set()
     for v in vertices:
@@ -45,6 +50,7 @@ def _ids_vertices(vertices):
 
 
 def _validar_aristas(nombre, aristas, ids_vertices, errores):
+    """Validate edge endpoints and unique edge ids."""
     if not isinstance(aristas, list):
         errores.append(f"{nombre}.aristas debe ser una lista")
         return set()

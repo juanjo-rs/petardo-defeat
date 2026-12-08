@@ -12,6 +12,7 @@ from modelos.ge.soldado import Soldado
 
 
 def crear_arista(id, u, v, pie, moto=1.0, es_puente=False, resistencia=3, reconstruccion=5.0, personas=1):
+    """Build a test AristaGE with default bridge parameters."""
     return AristaGE(u, v, True, id, pie, moto, reconstruccion, resistencia, resistencia, personas, es_puente)
 
 

@@ -5,12 +5,16 @@ from .verticeGM import VerticeGM
 
 
 class GrafoGM(Grafo):
+    """Lower maze graph: entry/exit validation and Dijkstra pathfinding."""
+
     def __init__(self, dirigido=False):
+        """Create an empty maze graph with unset entry/exit."""
         super().__init__(dirigido)
         self.vertice_entrada = None
         self.vertice_salida = None
 
     def validar_entrada_salida(self, vertice_entrada: VerticeGM, vertice_salida: VerticeGM):
+        """Return True if there is an enabled path from entry to exit and store both ends."""
         if vertice_entrada not in self.vertices or vertice_salida not in self.vertices:
             return False
         if vertice_entrada == vertice_salida:
@@ -18,6 +22,7 @@ class GrafoGM(Grafo):
         return self._validar_entrada_salida(vertice_entrada, vertice_salida)
 
     def _validar_entrada_salida(self, vertice_entrada, vertice_salida):
+        """BFS search for an enabled path from entry to exit."""
         cola = deque()
         cola.append(vertice_entrada)
         vistos = []
@@ -41,11 +46,13 @@ class GrafoGM(Grafo):
         return False
 
     def _peso_arista(self, arista):
+        """Edge cost used by Dijkstra (dynamic weight if present, else travel time)."""
         if hasattr(arista, "peso_dinamico") and arista.peso_dinamico is not None:
             return arista.peso_dinamico
         return arista.tiempo_recorrido
 
     def dijkstra_una_ruta(self, origen, destino, evitar_vecino=None):
+        """Return one cheapest vertex path from origin to destination (possibly empty)."""
         if origen not in self.vertices or destino not in self.vertices:
             return []
 
@@ -100,6 +107,7 @@ class GrafoGM(Grafo):
         return ruta
 
     def dijkstra_rutas(self, origen, destino, evitar_vecino=None):
+        """Return alternative cheapest paths used by the convoy at intersections."""
         rutas = []
         primeros = []
 
@@ -130,6 +138,7 @@ class GrafoGM(Grafo):
             primeros.append(vecino)
 
         def costo_ruta(ruta):
+            """costo ruta."""
             total = 0
             for j in range(len(ruta) - 1):
                 a = self.obtener_arista(ruta[j], ruta[j + 1])
