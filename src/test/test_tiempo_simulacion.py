@@ -99,7 +99,9 @@ def ejecutar_llegada_soldado(pasos):
 sim_entero, convoy_entero, soldado_entero = ejecutar_llegada_soldado([1.0])
 sim_dividido, convoy_dividido, soldado_dividido = ejecutar_llegada_soldado([0.5, 0.5])
 assert abs(soldado_entero.tiempo_llegada - 0.5) < 1e-9
-assert abs(convoy_entero.unidades[0].resistencia_actual - 195.0) < 0.05
+# Arrives at t=0.5; may fire only after that. One discrete shot (daño=10, freq=1)
+# fits in the remaining 0.5 s -> tanque 200 - 10 = 190.
+assert abs(convoy_entero.unidades[0].resistencia_actual - 190.0) < 0.05
 assert abs(convoy_entero.unidades[0].resistencia_actual - convoy_dividido.unidades[0].resistencia_actual) < 1e-8
 assert abs(soldado_entero.tiempo_llegada - soldado_dividido.tiempo_llegada) < 1e-9
 print("OK: soldado empieza a atacar en la siguiente actualizacion tras llegar")

@@ -192,7 +192,7 @@ class GrafoGE(Grafo):
                         arista.vigilado = True
             self.torres=torres_elegidas 
             for v in torres_elegidas:
-                v.torre=Torre(v.altura,self.beta)
+                v.torre=Torre(v.altura,self.beta,radio_vigilancia=v.radio_vigilancia)
                  
             return torres_elegidas
                             

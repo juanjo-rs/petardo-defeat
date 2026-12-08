@@ -8,9 +8,9 @@ class Torre:
 
     CAPACIDAD_MAXIMA = 3  # Occupants plus confirmed reservations.
 
-    def __init__(self, altura, beta):
-        """Create a tower with height and beta for effective range."""
-        for nombre, valor in (("altura", altura), ("beta", beta)):
+    def __init__(self, altura, beta, radio_vigilancia=0.0):
+        """Create a tower with height, beta and optional surveillance radius cap."""
+        for nombre, valor in (("altura", altura), ("beta", beta), ("radio_vigilancia", radio_vigilancia)):
             if (
                 not isinstance(valor, (int, float))
                 or isinstance(valor, bool)
@@ -21,14 +21,19 @@ class Torre:
         self.altura = altura
         self.soldados = []
         self.beta = beta
+        # Combat range is capped by Rv so soldiers cannot snipe across the whole map.
+        self.radio_vigilancia = radio_vigilancia
         self.reservas = 0
         # Track reservation ownership, not just a counter, so an unrelated soldier
         # cannot consume a slot reserved for another movement/flight.
         self._soldados_reservados = set()
 
     def alcance_efectivo(self, soldado: Soldado):
-        """Compute Ref = Rbase * (1 + beta * height) for a soldier."""
-        return soldado.alcance_base * (1 + self.beta * self.altura)
+        """Compute Ref = Rbase * (1 + beta * height), capped by tower Rv when set."""
+        ref = soldado.alcance_base * (1 + self.beta * self.altura)
+        if self.radio_vigilancia > 0:
+            return min(ref, self.radio_vigilancia)
+        return ref
 
     def cupos_libres(self):
         """Return free slots after occupants and confirmed reservations."""

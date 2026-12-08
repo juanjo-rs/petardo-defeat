@@ -19,6 +19,8 @@ class Soldado:
         self.frecuencia = datos["frecuencia"]
         self.en_transito = False
         self.tiempo_llegada = None
+        # Discrete fire clock: 0 means ready to shoot; reloads for 1/frecuencia seconds.
+        self.cooldown_restante = 0.0
 
     def determinar_costo(self):
         """Return the purchase cost for this speciality."""

@@ -185,7 +185,6 @@ def _dibujar_trazadores_ataque(surface, sim, bounds, area, coords_convoy):
         return
     cx, cy = coords_convoy
     p_convoy = mundo_a_pantalla(cx, cy, bounds, area)
-    beta = getattr(sim, "beta", 0.0)
     pulso = int((sim.tiempo * 8) % 2) == 0
 
     for tv in sim.grafo_ge.torres:
@@ -194,12 +193,10 @@ def _dibujar_trazadores_ataque(surface, sim, bounds, area, coords_convoy):
             continue
         tx, ty = tv.coordenadas
         dist = math.hypot(cx - tx, cy - ty)
-        altura = getattr(tv, "altura", 0.0)
         alcanza = False
         color_disparo = (120, 245, 165)
         for s in torre.soldados:
-            r_base = getattr(s, "alcance_base", ALCANCE_BASE_UNIDAD.get(getattr(s, "unidad", ""), 5.0))
-            r_ef = r_base * (1.0 + beta * altura)
+            r_ef = torre.alcance_efectivo(s)
             if dist <= r_ef + 1e-9:
                 alcanza = True
                 if getattr(s, "unidad", "") == "artillero":

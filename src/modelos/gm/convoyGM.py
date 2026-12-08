@@ -153,16 +153,27 @@ class Convoy:
                 vivas = self.unidades_vivas()
                 if not vivas:
                     break
-                if dist <= torre.alcance_efectivo(soldado):
-                    dano = soldado.daño * soldado.frecuencia * dt
-                    if dano <= 0:
-                        continue
+                en_alcance = dist <= torre.alcance_efectivo(soldado)
+                disparos = self._resolver_disparos_discretos(soldado, dt, en_alcance)
+                if disparos <= 0 or not en_alcance:
+                    continue
 
+                for _ in range(disparos):
+                    vivas = self.unidades_vivas()
+                    if not vivas:
+                        break
                     if soldado.unidad == "artillero":
-                        objetivos = vivas
+                        # Splash capped at 2 nearest (by remaining HP) so mass convoys
+                        # are not wiped by a single artilleryman shot.
+                        objetivos = sorted(
+                            vivas, key=lambda u: (u.resistencia_actual, u.id)
+                        )[:2]
                     else:
                         objetivos = [min(vivas, key=lambda u: (u.resistencia_actual, u.id))]
 
+                    dano = soldado.daño
+                    if dano <= 0:
+                        continue
                     for objetivo in objetivos:
                         murio = objetivo.recibir_dano(dano)
                         resultado["dano_total"] += dano
@@ -174,6 +185,40 @@ class Convoy:
             presupuesto.ingresar(resultado["recompensa_total"])
 
         return resultado
+
+    def _resolver_disparos_discretos(self, soldado, dt: float, en_alcance: bool) -> int:
+        """Advance a soldier's reload clock and return how many shots fall in `dt`.
+
+        Frequency means shots per second: each shot deals full `daño` once, not a
+        continuous daño*frecuencia*dt smear. Cooldown still ticks out of range.
+        """
+        if dt <= 0:
+            return 0
+        frecuencia = getattr(soldado, "frecuencia", 0.0) or 0.0
+        cooldown = float(getattr(soldado, "cooldown_restante", 0.0) or 0.0)
+        if frecuencia <= 0:
+            soldado.cooldown_restante = max(0.0, cooldown - dt)
+            return 0
+
+        periodo = 1.0 / frecuencia
+        if not en_alcance:
+            soldado.cooldown_restante = max(0.0, cooldown - dt)
+            return 0
+
+        t = 0.0
+        disparos = 0
+        while t < dt - 1e-12:
+            if cooldown > 1e-12:
+                espera = min(cooldown, dt - t)
+                cooldown -= espera
+                t += espera
+                continue
+            disparos += 1
+            cooldown = periodo
+            if periodo <= 1e-12:
+                break
+        soldado.cooldown_restante = cooldown
+        return disparos
 
     def _extraer_torre_y_coords(self, item):
         """Extract tower object and coordinates from a tower vertex."""
